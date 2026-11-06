@@ -12,6 +12,8 @@
 #include "Queue.h"
 #include "Strategy.h"
 #include "Timer.h"
+#include <mutex>
+#include <typeindex>
 
 #include <algorithm>
 
@@ -99,12 +101,14 @@ void Engine::Reset()
         delete action;
     }
 
-    for (TriggerNode* trigger : triggers)
+    for (TriggerNode* node : ownedTriggerNodes)
     {
-        delete trigger;
+        delete node;
     }
 
+    ownedTriggerNodes.clear();
     triggers.clear();
+    nodeTriggers.clear();
 
     for (Multiplier* multiplier : multipliers)
     {
@@ -113,7 +117,71 @@ void Engine::Reset()
 
     multipliers.clear();
 
-    actionNodeFactories.creators.clear();
+    actionNodeCreators.reset();
+}
+
+std::shared_ptr<Engine::ActionNodeCreators const> Engine::SharedActionNodeCreators(
+    std::map<std::string, Strategy*> const& strategies)
+{
+    // Factories are process-wide singletons, so the sequence of factory addresses identifies the union exactly
+    std::string key;
+    for (auto const& pair : strategies)
+        for (NamedObjectFactory<ActionNode>* factory : pair.second->actionNodeFactories.factories)
+            key.append(reinterpret_cast<char const*>(&factory), sizeof(factory));
+
+    static std::mutex cacheLock;
+    static std::unordered_map<std::string, std::shared_ptr<ActionNodeCreators const>> cache;
+
+    std::lock_guard<std::mutex> lock(cacheLock);
+    auto cached = cache.find(key);
+    if (cached != cache.end())
+        return cached->second;
+
+    auto creators = std::make_shared<ActionNodeCreators>();
+    for (auto const& pair : strategies)
+        for (NamedObjectFactory<ActionNode>* factory : pair.second->actionNodeFactories.factories)
+            for (auto const& creator : factory->creators)
+                (*creators)[creator.first] = creator.second;
+
+    return cache[key] = creators;
+}
+
+std::vector<TriggerNode*> const& Engine::SharedTriggerNodes(Strategy* strategy, bool reaction)
+{
+    static std::mutex cacheLock;
+    static std::map<std::pair<std::type_index, bool>, std::vector<TriggerNode*>> cache;
+
+    std::lock_guard<std::mutex> lock(cacheLock);
+    auto key = std::make_pair(std::type_index(typeid(*strategy)), reaction);
+    auto cached = cache.find(key);
+    if (cached != cache.end())
+        return cached->second;
+
+    std::vector<TriggerNode*>& nodes = cache[key];
+    if (reaction)
+        strategy->InitReactionTriggers(nodes);
+    else
+        strategy->InitTriggers(nodes);
+
+    return nodes;
+}
+
+void Engine::AddTriggerNodes(Strategy* strategy, bool reaction)
+{
+    if (strategy->HasSharedTriggers())
+    {
+        std::vector<TriggerNode*> const& shared = SharedTriggerNodes(strategy, reaction);
+        triggers.insert(triggers.end(), shared.begin(), shared.end());
+        return;
+    }
+
+    size_t first = triggers.size();
+    if (reaction)
+        strategy->InitReactionTriggers(triggers);
+    else
+        strategy->InitTriggers(triggers);
+
+    ownedTriggerNodes.insert(ownedTriggerNodes.end(), triggers.begin() + first, triggers.end());
 }
 
 void Engine::Init()
@@ -127,12 +195,11 @@ void Engine::Init()
         strategyTypeMask |= strategy->GetType();
         hasTargetExclusions |= strategy->HasTargetExclusions();
         strategy->InitMultipliers(multipliers);
-        strategy->InitTriggers(triggers);
-        for (auto &iter : strategy->actionNodeFactories.creators)
-        {
-            actionNodeFactories.creators[iter.first] = iter.second;
-        }
+        AddTriggerNodes(strategy, false);
     }
+
+    nodeTriggers.assign(triggers.size(), nullptr);
+    actionNodeCreators = SharedActionNodeCreators(strategies);
 
     if (testMode)
     {
@@ -269,9 +336,9 @@ bool Engine::DoNextAction(Unit* /*unit*/, uint32 /*depth*/, bool minimal)
 
 ActionNode* Engine::CreateActionNode(std::string const name)
 {
-    ActionNode* node = actionNodeFactories.GetContextObject(name, botAI);
-    if (node)
-        return node;
+    if (actionNodeCreators)
+        if (ActionNode* node = NamedObjectFactory<ActionNode>::CreateFrom(*actionNodeCreators, name, botAI))
+            return node;
 
     return new ActionNode(name,
                           /*P*/ {},
@@ -455,17 +522,17 @@ void Engine::ProcessTriggers(bool minimal)
     // Few triggers fire per pass; a flat list avoids the per-pass hash map allocations
     std::vector<std::pair<Trigger*, Event>> fires;
     uint32 now = getMSTime();
-    for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
+    for (size_t i = 0; i < triggers.size(); ++i)
     {
-        TriggerNode* node = *i;
+        TriggerNode* node = triggers[i];
         if (!node)
             continue;
 
-        Trigger* trigger = node->getTrigger();
+        Trigger* trigger = nodeTriggers[i];
         if (!trigger)
         {
             trigger = aiObjectContext->GetTrigger(node->getName());
-            node->setTrigger(trigger);
+            nodeTriggers[i] = trigger;
         }
 
         if (!trigger)
@@ -498,20 +565,19 @@ void Engine::ProcessTriggers(bool minimal)
         }
     }
 
-    for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
+    for (size_t i = 0; i < triggers.size(); ++i)
     {
-        TriggerNode* node = *i;
-        Trigger* trigger = node->getTrigger();
+        Trigger* trigger = nodeTriggers[i];
         auto fired = std::find_if(fires.begin(), fires.end(), [trigger](auto const& f) { return f.first == trigger; });
         if (fired == fires.end())
             continue;
 
-        MultiplyAndPush(node->getHandlers(), 0.0f, false, fired->second, "trigger");
+        MultiplyAndPush(triggers[i]->getHandlers(trigger), 0.0f, false, fired->second, "trigger");
     }
 
-    for (std::vector<TriggerNode*>::iterator i = triggers.begin(); i != triggers.end(); i++)
+    for (Trigger* trigger : nodeTriggers)
     {
-        if (Trigger* trigger = (*i)->getTrigger())
+        if (trigger)
         {
             trigger->Reset();
             trigger->SetCheckedThisPass(false);
