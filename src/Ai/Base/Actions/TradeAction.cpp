@@ -39,9 +39,9 @@ bool TradeAction::Execute(Event event)
 
         if (!player->GetTrader())
         {
-            WorldPacket packet(CMSG_INITIATE_TRADE);
-            packet << player->GetGUID();
-            bot->GetSession()->HandleInitiateTradeOpcode(packet);
+            WorldPacket* packet = new WorldPacket(CMSG_INITIATE_TRADE, 8);
+            *packet << player->GetGUID();
+            bot->GetSession()->QueuePacket(packet);
             return true;
         }
         else if (player->GetTrader() != bot)
@@ -51,9 +51,9 @@ bool TradeAction::Execute(Event event)
     uint32 copper = chat->parseMoney(text);
     if (copper > 0)
     {
-        WorldPacket packet(CMSG_SET_TRADE_GOLD, 4);
-        packet << copper;
-        bot->GetSession()->HandleSetTradeGoldOpcode(packet);
+        WorldPacket* packet = new WorldPacket(CMSG_SET_TRADE_GOLD, 4);
+        *packet << copper;
+        bot->GetSession()->QueuePacket(packet);
     }
 
     size_t pos = text.rfind(" ");
@@ -64,49 +64,53 @@ bool TradeAction::Execute(Event event)
         return false;
 
     uint32 traded = 0;
+    uint32 queuedSlots = 0;
     for (Item* item : found)
     {
         if (!bot->GetTrader() || item->IsInTrade())
             continue;
 
         int8 slot = item->CanBeTraded() ? -1 : TRADE_SLOT_NONTRADED;
-        if (TradeItem(item, slot) && slot != TRADE_SLOT_NONTRADED && ++traded >= uint32(count))
+        if (TradeItem(item, slot, queuedSlots) && slot != TRADE_SLOT_NONTRADED && ++traded >= uint32(count))
             break;
     }
 
     return true;
 }
 
-bool TradeAction::TradeItem(Item const* item, int8 slot)
+// The trade window only changes once the queued packets run, so slots claimed earlier in this
+// Execute() are tracked in queuedSlots to keep several items from landing in the same slot.
+bool TradeAction::TradeItem(Item const* item, int8 slot, uint32& queuedSlots)
 {
     int8 tradeSlot = -1;
-    Item* itemPtr = const_cast<Item*>(item);
 
     TradeData* pTrade = bot->GetTradeData();
-    if ((slot >= 0 && slot < TRADE_SLOT_COUNT) && pTrade->GetItem(TradeSlots(slot)) == nullptr)
-        tradeSlot = slot;
+    auto isFree = [pTrade, &queuedSlots](uint8 i)
+    {
+        return !(queuedSlots & (1u << i)) && pTrade->GetItem(TradeSlots(i)) == nullptr;
+    };
 
     if (slot == TRADE_SLOT_NONTRADED)
-        pTrade->SetItem(TRADE_SLOT_NONTRADED, itemPtr);
+        tradeSlot = TRADE_SLOT_NONTRADED;
     else
     {
+        if (slot >= 0 && slot < TRADE_SLOT_TRADED_COUNT && isFree(uint8(slot)))
+            tradeSlot = slot;
+
         for (uint8 i = 0; i < TRADE_SLOT_TRADED_COUNT && tradeSlot == -1; i++)
         {
-            if (pTrade->GetItem(TradeSlots(i)) == itemPtr)
+            if (pTrade->GetItem(TradeSlots(i)) == item)
             {
-                tradeSlot = i;
-
-                WorldPacket packet(CMSG_CLEAR_TRADE_ITEM, 1);
-                packet << (uint8)tradeSlot;
-                bot->GetSession()->HandleClearTradeItemOpcode(packet);
-                pTrade->SetItem(TradeSlots(i), nullptr);
+                WorldPacket* packet = new WorldPacket(CMSG_CLEAR_TRADE_ITEM, 1);
+                *packet << uint8(i);
+                bot->GetSession()->QueuePacket(packet);
                 return true;
             }
         }
 
         for (uint8 i = 0; i < TRADE_SLOT_TRADED_COUNT && tradeSlot == -1; i++)
         {
-            if (pTrade->GetItem(TradeSlots(i)) == nullptr)
+            if (isFree(i))
                 tradeSlot = i;
         }
     }
@@ -114,10 +118,12 @@ bool TradeAction::TradeItem(Item const* item, int8 slot)
     if (tradeSlot == -1)
         return false;
 
-    WorldPacket packet(CMSG_SET_TRADE_ITEM, 3);
-    packet << (uint8)tradeSlot;
-    packet << (uint8)item->GetBagSlot();
-    packet << (uint8)item->GetSlot();
-    bot->GetSession()->HandleSetTradeItemOpcode(packet);
+    queuedSlots |= 1u << tradeSlot;
+
+    WorldPacket* packet = new WorldPacket(CMSG_SET_TRADE_ITEM, 3);
+    *packet << uint8(tradeSlot);
+    *packet << uint8(item->GetBagSlot());
+    *packet << uint8(item->GetSlot());
+    bot->GetSession()->QueuePacket(packet);
     return true;
 }

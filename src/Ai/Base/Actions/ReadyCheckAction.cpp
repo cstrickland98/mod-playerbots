@@ -13,10 +13,10 @@
 
 static void SendReadyConfirm(Player* bot)
 {
-    WorldPacket packet(MSG_RAID_READY_CHECK);
-    packet << bot->GetGUID();
-    packet << uint8(1);
-    bot->GetSession()->HandleRaidReadyCheckOpcode(packet);
+    // A non-empty MSG_RAID_READY_CHECK is the answer; its only field is the ready state
+    WorldPacket* packet = new WorldPacket(MSG_RAID_READY_CHECK, 1);
+    *packet << uint8(1);
+    bot->GetSession()->QueuePacket(packet);
 }
 
 std::string const formatPercent(std::string const name, uint8 value, float percent)

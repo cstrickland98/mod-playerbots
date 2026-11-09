@@ -7,7 +7,6 @@
 #include "GuildManagementActions.h"
 #include "BroadcastHelper.h"
 #include "GuildMgr.h"
-#include "GuildPackets.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
@@ -302,8 +301,7 @@ bool GuildLeaveAction::Execute(Event event)
         return false;
     }
 
-    WorldPackets::Guild::GuildLeave data = WorldPacket(CMSG_GUILD_LEAVE);
-    bot->GetSession()->HandleGuildLeaveOpcode(data);
+    bot->GetSession()->QueuePacket(new WorldPacket(CMSG_GUILD_LEAVE, 0));
     return true;
 }
 

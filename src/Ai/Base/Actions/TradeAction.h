@@ -20,7 +20,7 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool TradeItem(Item const* item, int8 slot);
+    bool TradeItem(Item const* item, int8 slot, uint32& queuedSlots);
 
     static std::map<std::string, uint32> slots;
 };

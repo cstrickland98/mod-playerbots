@@ -24,10 +24,8 @@ bool AcceptInvitationAction::Execute(Event /*event*/)
 
     if (!botAI->GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, false, inviter))
     {
-        WorldPacket data(SMSG_GROUP_DECLINE, 10);
-        data << bot->GetName();
-        inviter->SendDirectMessage(&data);
-        bot->UninviteFromGroup();
+        // The handler uninvites (may delete or disband the group) and notifies the leader
+        bot->GetSession()->QueuePacket(new WorldPacket(CMSG_GROUP_DECLINE, 0));
         return false;
     }
 

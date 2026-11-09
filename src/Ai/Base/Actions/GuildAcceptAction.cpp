@@ -6,7 +6,6 @@
 
 #include "GuildAcceptAction.h"
 #include "Event.h"
-#include "GuildPackets.h"
 #include "PlayerbotSecurity.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -46,16 +45,7 @@ bool GuildAcceptAction::Execute(Event event)
         accept = false;
     }
 
-    if (accept)
-    {
-        WorldPackets::Guild::AcceptGuildInvite data = WorldPacket(CMSG_GUILD_ACCEPT);
-        bot->GetSession()->HandleGuildAcceptOpcode(data);
-    }
-    else
-    {
-        WorldPackets::Guild::GuildDeclineInvitation data = WorldPacket(CMSG_GUILD_DECLINE);
-        bot->GetSession()->HandleGuildDeclineOpcode(data);
-    }
+    bot->GetSession()->QueuePacket(new WorldPacket(accept ? CMSG_GUILD_ACCEPT : CMSG_GUILD_DECLINE, 0));
 
     return true;
 }

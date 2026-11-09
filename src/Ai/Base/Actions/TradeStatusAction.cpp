@@ -140,8 +140,7 @@ void TradeStatusAction::BeginTrade()
     if (!trader || (GET_PLAYERBOT_AI(trader) && !IsSelfBot(trader)))
         return;
 
-    WorldPacket p;
-    bot->GetSession()->HandleBeginTradeOpcode(p);
+    bot->GetSession()->QueuePacket(new WorldPacket(CMSG_BEGIN_TRADE, 0));
 
     ListItemsVisitor visitor;
     IterateItems(&visitor);
@@ -163,8 +162,7 @@ void TradeStatusAction::BeginTrade()
 
 void TradeStatusAction::CancelTrade()
 {
-    WorldPacket p;
-    bot->GetSession()->HandleCancelTradeOpcode(p);
+    bot->GetSession()->QueuePacket(new WorldPacket(CMSG_CANCEL_TRADE, 0));
 }
 
 bool TradeStatusAction::CheckTrade()

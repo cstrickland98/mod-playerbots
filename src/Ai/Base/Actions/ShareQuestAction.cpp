@@ -8,7 +8,6 @@
 #include "Event.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
-#include "QuestPackets.h"
 
 bool ShareQuestAction::Execute(Event event)
 {
@@ -31,11 +30,9 @@ bool ShareQuestAction::Execute(Event event)
         uint32 logQuest = bot->GetQuestSlotQuestId(slot);
         if (logQuest == entry)
         {
-            WorldPacket p(CMSG_PUSHQUESTTOPARTY);
-            p << entry;
-            WorldPackets::Quest::PushQuestToParty pushQuest(std::move(p));
-            pushQuest.Read();
-            bot->GetSession()->HandlePushQuestToParty(pushQuest);
+            WorldPacket* packet = new WorldPacket(CMSG_PUSHQUESTTOPARTY, 4);
+            *packet << entry;
+            bot->GetSession()->QueuePacket(packet);
             botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
                 "quest_shared", "Quest shared", {}));
             return true;
@@ -103,11 +100,9 @@ bool AutoShareQuestAction::Execute(Event /*event*/)
         if (!partyNeedsQuest)
             continue;
 
-        WorldPacket p(CMSG_PUSHQUESTTOPARTY);
-        p << logQuest;
-        WorldPackets::Quest::PushQuestToParty pushQuest(std::move(p));
-        pushQuest.Read();
-        bot->GetSession()->HandlePushQuestToParty(pushQuest);
+        WorldPacket* packet = new WorldPacket(CMSG_PUSHQUESTTOPARTY, 4);
+        *packet << logQuest;
+        bot->GetSession()->QueuePacket(packet);
         botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "quest_shared", "Quest shared", {}));
         shared = true;

@@ -53,7 +53,7 @@ bool BuyPetitionAction::Execute(Event /*event*/)
         data << uint32(0);  // index
         data << uint32(0);
 
-        bot->GetSession()->HandlePetitionBuyOpcode(data);
+        bot->GetSession()->QueuePacket(new WorldPacket(data));
 
         return true;
     }
@@ -137,7 +137,7 @@ bool PetitionOfferAction::Execute(Event event)
         return false;
     }
 
-    bot->GetSession()->HandleOfferPetitionOpcode(data);
+    bot->GetSession()->QueuePacket(new WorldPacket(data));
 
     result = CharacterDatabase.Query("SELECT playerguid FROM petition_sign WHERE petitionguid = {}",
                                      petitions.front()->GetGUID().GetCounter());

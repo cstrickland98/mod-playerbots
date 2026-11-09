@@ -1010,8 +1010,7 @@ bool BGStatusCheckAction::Execute(Event /*event*/)
     if (bot->IsBeingTeleported())
         return false;
 
-    WorldPacket packet(CMSG_BATTLEFIELD_STATUS);
-    bot->GetSession()->HandleBattlefieldStatusOpcode(packet);
+    bot->GetSession()->QueuePacket(new WorldPacket(CMSG_BATTLEFIELD_STATUS, 0));
 
     LOG_INFO("playerbots", "Bot {} <{}> ({} {}) : Checking BG invite status", bot->GetGUID().ToString().c_str(),
              bot->GetName(), bot->GetLevel(), bot->GetTeamId() == TEAM_ALLIANCE ? "A" : "H");

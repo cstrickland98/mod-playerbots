@@ -96,10 +96,10 @@ public:
             out << mail->subject << ", |cffffff00" << ChatHelper::formatMoney(mail->money) << "|cff00ff00 processed";
             botAI->TellMaster(out.str());
 
-            WorldPacket packet;
-            packet << mailbox;
-            packet << mail->messageID;
-            bot->GetSession()->HandleMailTakeMoney(packet);
+            WorldPacket* packet = new WorldPacket(CMSG_MAIL_TAKE_MONEY, 12);
+            *packet << mailbox;
+            *packet << mail->messageID;
+            bot->GetSession()->QueuePacket(packet);
             RemoveMail(bot, mail->messageID, mailbox);
         }
         else if (!mail->items.empty())
@@ -111,17 +111,17 @@ public:
 
             for (std::vector<uint32>::iterator i = guids.begin(); i != guids.end(); ++i)
             {
-                WorldPacket packet;
-                packet << mailbox;
-                packet << mail->messageID;
-                packet << *i;
+                WorldPacket* packet = new WorldPacket(CMSG_MAIL_TAKE_ITEM, 16);
+                *packet << mailbox;
+                *packet << mail->messageID;
+                *packet << *i;
 
                 Item* item = bot->GetMItem(*i);
 
                 std::ostringstream out;
                 out << mail->subject << ", " << ChatHelper::FormatItem(item->GetTemplate()) << "|cff00ff00 processed";
 
-                bot->GetSession()->HandleMailTakeItem(packet);
+                bot->GetSession()->QueuePacket(packet);
                 botAI->TellMaster(out.str());
             }
 
@@ -322,11 +322,11 @@ bool MailAction::Execute(Event event)
 
 void MailProcessor::RemoveMail(Player* bot, uint32 id, ObjectGuid mailbox)
 {
-    WorldPacket packet;
-    packet << mailbox;
-    packet << id;
-    packet << (uint32)0;  // mailTemplateId
-    bot->GetSession()->HandleMailDelete(packet);
+    WorldPacket* packet = new WorldPacket(CMSG_MAIL_DELETE, 16);
+    *packet << mailbox;
+    *packet << id;
+    *packet << uint32(0);  // mailTemplateId
+    bot->GetSession()->QueuePacket(packet);
 }
 
 ObjectGuid MailProcessor::FindMailbox(PlayerbotAI* botAI)
