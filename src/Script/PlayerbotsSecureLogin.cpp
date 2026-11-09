@@ -57,6 +57,8 @@ public:
     PlayerbotsSecureLoginServerScript()
         : ServerScript("PlayerbotsSecureLoginServerScript", { SERVERHOOK_CAN_PACKET_RECEIVE }) {}
 
+    // CMSG_PLAYER_LOGIN is processed thread-unsafe, so this runs on the world thread right before the login
+    // handler; the logout must finish here, a queued one would run after the login
     bool CanPacketReceive(WorldSession* /*session*/, WorldPacket const& packet) override
     {
         if (packet.GetOpcode() != CMSG_PLAYER_LOGIN)

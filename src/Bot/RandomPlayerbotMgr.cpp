@@ -31,7 +31,9 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
+#include "PlayerbotOperations.h"
 #include "PlayerbotTextMgr.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "Position.h"
 #include "RaceMgr.h"
@@ -46,10 +48,13 @@
 #include "WorldSessionMgr.h"
 #include <algorithm>
 #include <boost/thread/thread.hpp>
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
 #include <fmt/ranges.h>
+#include <future>
 #include <iomanip>
+#include <memory>
 #include <random>
 #include <set>
 #include <utility>
@@ -3758,6 +3763,22 @@ uint32 RandomPlayerbotMgr::GetTradeDiscount(Player* bot, Player* master)
 
 std::string const RandomPlayerbotMgr::HandleRemoteCommand(std::string const request)
 {
+    constexpr std::chrono::seconds remoteCommandTimeout{5};
+
+    // command server connection threads read live bot state only through the world thread
+    auto response = std::make_shared<std::promise<std::string>>();
+    std::future<std::string> result = response->get_future();
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<RemoteCommandOperation>(request, std::move(response)));
+
+    if (result.wait_for(remoteCommandTimeout) != std::future_status::ready)
+        return "error: timed out waiting for the world thread";
+
+    return result.get();
+}
+
+std::string const RandomPlayerbotMgr::HandleRemoteCommandInternal(std::string const& request)
+{
     std::string::const_iterator pos = std::find(request.begin(), request.end(), ',');
     if (pos == request.end())
     {
@@ -3841,7 +3862,9 @@ void RandomPlayerbotMgr::Remove(Player* bot)
         eventCache.erase(botId);
     }
 
-    LogoutPlayerBot(owner);
+    // reached from the hire action on the bot's map thread, which still uses the bot afterwards
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<BotLogoutOperation>(owner, ObjectGuid::Empty));
 }
 
 CreatureData const* RandomPlayerbotMgr::GetCreatureDataByEntry(uint32 entry)

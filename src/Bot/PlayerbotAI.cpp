@@ -678,25 +678,9 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
 
         if (logout)
         {
-            if (bot->GetMap()->IsParallelPhase())
-            {
-                PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<BotLogoutOperation>(
-                    bot->GetGUID(), master ? master->GetGUID() : ObjectGuid::Empty));
-                SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
-                return;
-            }
-
-            PlayerbotMgr* masterBotMgr = nullptr;
-            if (master)
-                masterBotMgr = GET_PLAYERBOT_MGR(master);
-            if (masterBotMgr)
-            {
-                masterBotMgr->LogoutPlayerBot(bot->GetGUID());
-            }
-            else
-            {
-                sRandomPlayerbotMgr.LogoutPlayerBot(bot->GetGUID());
-            }
+            PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<BotLogoutOperation>(
+                bot->GetGUID(), master ? master->GetGUID() : ObjectGuid::Empty));
+            SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
             return;
         }
 
@@ -1278,7 +1262,9 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
                 TellMaster(message);
             }
 
-            masterBotMgr->LogoutPlayerBot(bot->GetGUID());
+            // deferred commands run on the bot's map thread
+            PlayerbotWorldThreadProcessor::instance().QueueOperation(
+                std::make_unique<BotLogoutOperation>(bot->GetGUID(), master->GetGUID()));
         }
         else if (type == CHAT_MSG_WHISPER)
         {
@@ -3173,7 +3159,7 @@ bool PlayerbotAI::SayToChannel(std::string const& msg, ChatChannelId const& chan
 
     const auto current_str_zone = GetLocalizedAreaName(current_zone);
 
-    std::mutex socialMutex;
+    static std::mutex socialMutex;
     std::lock_guard<std::mutex> lock(socialMutex);  // Blocking for thread safety when accessing SocialMgr
 
     for (auto const& [key, channel] : cMgr->GetChannels())

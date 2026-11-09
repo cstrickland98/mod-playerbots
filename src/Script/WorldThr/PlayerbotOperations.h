@@ -11,6 +11,7 @@
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
+#include "GuildTaskMgr.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -19,11 +20,17 @@
 #include "PlayerbotOperation.h"
 #include "PlayerbotRepository.h"
 #include "Playerbots.h"
+#include "RandomBotLevelMgr.h"
 #include "RandomPlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
+#include "TravelNode.h"
 #include "UseMeetingStoneAction.h"
 #include "WorldSession.h"
 #include "WorldSessionMgr.h"
+#include <future>
+#include <memory>
+#include <string>
+#include <vector>
 
 // Group invite operation
 class GroupInviteOperation : public PlayerbotOperation
@@ -472,8 +479,8 @@ private:
     ObjectGuid m_botGuid;
 };
 
-// Logout requested from the bot's own update while its map runs a parallel phase: removing a player from
-// its map is only allowed between phases
+// Logout requested from the bot's own update: removing a player from its map, and from a master's holder
+// that bots on other maps share, is only safe outside map updates
 class BotLogoutOperation : public PlayerbotOperation
 {
 public:
@@ -679,6 +686,184 @@ public:
 private:
     uint32 m_arenaTeamId;
     ObjectGuid m_botGuid;
+};
+
+// A group loot vote; the vote that completes a roll stores the item on a winner that may be on another map
+class LootRollVoteOperation : public PlayerbotOperation
+{
+public:
+    LootRollVoteOperation(ObjectGuid botGuid, ObjectGuid groupGuid, ObjectGuid rollGuid, uint8 vote)
+        : m_botGuid(botGuid), m_groupGuid(groupGuid), m_rollGuid(rollGuid), m_vote(vote)
+    {
+    }
+
+    bool Execute() override
+    {
+        Group* group = sGroupMgr->GetGroupByGUID(m_groupGuid.GetCounter());
+        if (!group)
+            return false;
+
+        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+
+        // the action can queue the same vote again before this runs, and a second count would be added to the totals
+        bool pending = false;
+        for (Roll const* roll : group->GetRolls())
+        {
+            if (roll->itemGUID != m_rollGuid || !roll->isValid())
+                continue;
+
+            auto const vote = roll->playerVote.find(m_botGuid);
+            pending = vote != roll->playerVote.end() && vote->second == NOT_EMITED_YET;
+            break;
+        }
+
+        if (!pending)
+            return false;
+
+        group->CountRollVote(m_botGuid, m_rollGuid, m_vote);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    uint32 GetPriority() const override { return 50; }
+    std::string GetName() const override { return "LootRollVote"; }
+    bool MustHappen() const override { return true; }
+    bool IsValid() const override { return sGroupMgr->GetGroupByGUID(m_groupGuid.GetCounter()) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+    ObjectGuid m_groupGuid;
+    ObjectGuid m_rollGuid;
+    uint8 m_vote;
+};
+
+// Random bot upkeep (revive, randomize, refresh, teleport, leave group) asked for from the bot's own update
+class ProcessRandomBotOperation : public PlayerbotOperation
+{
+public:
+    explicit ProcessRandomBotOperation(ObjectGuid botGuid) : m_botGuid(botGuid) {}
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        if (!bot || !sRandomPlayerbotMgr.IsRandomBot(bot))
+            return false;
+
+        return sRandomPlayerbotMgr.ProcessBot(bot);
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    std::string GetName() const override { return "ProcessRandomBot"; }
+    bool MustHappen() const override { return true; }
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+};
+
+// Level reset or skip after a natural level up, which GiveLevel reports on the map thread
+class BotLevelResetOperation : public PlayerbotOperation
+{
+public:
+    BotLevelResetOperation(ObjectGuid botGuid, uint8 newLevel) : m_botGuid(botGuid), m_newLevel(newLevel) {}
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        // a later level change queued its own decision
+        if (!bot || bot->GetLevel() != m_newLevel)
+            return false;
+
+        RandomBotLevelMgr::instance().ApplyLevelChangeReset(bot, m_newLevel);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    std::string GetName() const override { return "BotLevelReset"; }
+    bool MustHappen() const override { return true; }
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+    uint8 m_newLevel;
+};
+
+// A command server request; the connection thread waits on the promise, so it is answered even when dropped
+class RemoteCommandOperation : public PlayerbotOperation
+{
+public:
+    RemoteCommandOperation(std::string request, std::shared_ptr<std::promise<std::string>> response)
+        : m_request(std::move(request)), m_response(std::move(response))
+    {
+    }
+
+    ~RemoteCommandOperation() override
+    {
+        if (!m_answered)
+            m_response->set_value("error: command was not processed");
+    }
+
+    bool Execute() override
+    {
+        std::string result = sRandomPlayerbotMgr.HandleRemoteCommandInternal(m_request);
+        m_response->set_value(std::move(result));
+        m_answered = true;
+        return true;
+    }
+
+    uint32 GetPriority() const override { return 50; }
+    std::string GetName() const override { return "RemoteCommand"; }
+    bool MustHappen() const override { return true; }
+
+private:
+    std::string m_request;
+    std::shared_ptr<std::promise<std::string>> m_response;
+    bool m_answered = false;
+};
+
+// Rebuilds the travel node graph, which bots read during map updates
+class TravelNodeReloadOperation : public PlayerbotOperation
+{
+public:
+    bool Execute() override
+    {
+        TravelNodeMap::instance().removeNodes();
+        TravelNodeMap::instance().loadNodeStore();
+        return true;
+    }
+
+    std::string GetName() const override { return "TravelNodeReload"; }
+    bool MustHappen() const override { return true; }
+};
+
+// Guild kill task check for the killer's group, reported by kill credit on the map thread
+class GuildKillTaskOperation : public PlayerbotOperation
+{
+public:
+    GuildKillTaskOperation(std::vector<ObjectGuid> memberGuids, uint32 creatureEntry)
+        : m_memberGuids(std::move(memberGuids)), m_creatureEntry(creatureEntry)
+    {
+    }
+
+    bool Execute() override
+    {
+        for (ObjectGuid const& memberGuid : m_memberGuids)
+            if (Player* member = ObjectAccessor::FindPlayer(memberGuid))
+                GuildTaskMgr::instance().CheckKillTaskInternal(member, m_creatureEntry);
+
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override
+    {
+        return m_memberGuids.empty() ? ObjectGuid::Empty : m_memberGuids.front();
+    }
+    std::string GetName() const override { return "GuildKillTask"; }
+    bool MustHappen() const override { return true; }
+
+private:
+    std::vector<ObjectGuid> m_memberGuids;
+    uint32 m_creatureEntry;
 };
 
 #endif

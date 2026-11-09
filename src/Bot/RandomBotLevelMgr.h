@@ -14,6 +14,7 @@
 #include "ObjectGuid.h"
 #include "PlayerbotAIConfig.h"
 #include "SharedDefines.h"
+#include <mutex>
 #include <vector>
 
 class Player;
@@ -36,6 +37,8 @@ public:
     void Update(uint32 diff);
     void OnBotLogin(Player* player);
     void OnBotLevelChanged(Player* player, uint8 oldLevel);
+    // World thread only: runs a full PlayerbotFactory randomize when the new level calls for it
+    void ApplyLevelChangeReset(Player* player, uint8 newLevel);
     void OnPlayerLogout(Player* player);
 
 private:
@@ -70,6 +73,7 @@ private:
         std::vector<std::vector<Player*>>& botsByRange);
     void RedistributeSurplusBots(std::vector<Player*>& sourceBots, int fromRange, TeamId team,
         std::vector<int>& actualCounts, std::vector<int> const& desiredCounts, std::vector<int> const& targetRanges);
+    void FlagPendingLevelReset(ObjectGuid botGuid, int targetRange, TeamId team);
     void ProcessPendingLevelResets();
 
     // ---- Level reset sub-feature ----
@@ -86,6 +90,7 @@ private:
     uint8 _randomBotMinLevel = 1;
     uint8 _randomBotMaxLevel = 80;
     std::vector<PendingResetEntry> _pendingLevelResets;
+    std::mutex _pendingLevelResetsLock;  // OnPlayerLogout runs on whichever thread logs the player out
     std::vector<uint32> _socialFriendsList;
 
     uint32 _bracketsTimer = 0; // Level brackets: distribution adjustments

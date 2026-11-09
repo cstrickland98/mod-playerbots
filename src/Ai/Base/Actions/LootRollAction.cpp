@@ -11,7 +11,16 @@
 #include "LootAction.h"
 #include "ObjectMgr.h"
 #include "PlayerbotAIConfig.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
+
+// The vote that completes a roll hands the item to the winner, who may be on another map
+static void QueueRollVote(Player* bot, Group* group, ObjectGuid rollGuid, uint8 vote)
+{
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<LootRollVoteOperation>(bot->GetGUID(), group->GetGUID(), rollGuid, vote));
+}
 
 bool LootRollAction::Execute(Event /*event*/)
 {
@@ -104,10 +113,10 @@ bool LootRollAction::Execute(Event /*event*/)
         {
             case MASTER_LOOT:
             case FREE_FOR_ALL:
-                group->CountRollVote(bot->GetGUID(), guid, PASS);
+                QueueRollVote(bot, group, guid, PASS);
                 break;
             default:
-                group->CountRollVote(bot->GetGUID(), guid, vote);
+                QueueRollVote(bot, group, guid, vote);
                 break;
         }
         voted = true;
@@ -184,7 +193,7 @@ bool MasterLootRollAction::Execute(Event event)
     if (!group)
         return false;
 
-    group->CountRollVote(bot->GetGUID(), creatureGuid, CalculateRollVote(proto));
+    QueueRollVote(bot, group, creatureGuid, CalculateRollVote(proto));
 
     return true;
 }

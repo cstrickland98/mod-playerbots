@@ -12,6 +12,8 @@
 #include "Mail.h"
 #include "MapMgr.h"
 #include "PlayerbotFactory.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "RandomItemMgr.h"
 #include "ServerFacade.h"
@@ -1027,23 +1029,25 @@ bool GuildTaskMgr::Reward(CharacterDatabaseTransaction& trans, uint32 owner, uin
 
 void GuildTaskMgr::CheckKillTask(Player* player, Unit* victim)
 {
-    if (!player)
+    if (!sPlayerbotAIConfig.GuildTaskEnabled || !player || !victim || !victim->IsCreature())
         return;
 
+    std::vector<ObjectGuid> memberGuids;
     if (Group* group = player->GetGroup())
     {
+        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        for (GroupReference* gr = group->GetFirstMember(); gr; gr = gr->next())
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* gr = group->GetFirstMember(); gr; gr = gr->next())
-            {
-                CheckKillTaskInternal(gr->GetSource(), victim);
-            }
+            if (Player* member = gr->GetSource())
+                memberGuids.push_back(member->GetGUID());
         }
     }
     else
-    {
-        CheckKillTaskInternal(player, victim);
-    }
+        memberGuids.push_back(player->GetGUID());
+
+    // kill credit fires on the map thread; the task check queries and writes the playerbots database
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<GuildKillTaskOperation>(std::move(memberGuids), victim->GetEntry()));
 }
 
 void GuildTaskMgr::SendCompletionMessage(Player* player, std::string const verb)
@@ -1075,24 +1079,21 @@ void GuildTaskMgr::SendCompletionMessage(Player* player, std::string const verb)
     ChatHandler(player->GetSession()).PSendSysMessage(self.str().c_str());
 }
 
-void GuildTaskMgr::CheckKillTaskInternal(Player* player, Unit* victim)
+void GuildTaskMgr::CheckKillTaskInternal(Player* player, uint32 creatureEntry)
 {
     ObjectGuid::LowType owner = player->GetGUID().GetCounter();
-    if (!victim->IsCreature())
-        return;
-
-    Creature* creature = dynamic_cast<Creature*>(victim);
-    if (!creature)
-        return;
 
     std::map<uint32, uint32> tasks = GetTaskValues(owner, "killTask");
     for (std::map<uint32, uint32>::iterator i = tasks.begin(); i != tasks.end(); ++i)
     {
         uint32 guildId = i->first;
         uint32 value = i->second;
-        Guild* guild = sGuildMgr->GetGuildById(guildId);
 
-        if (value != creature->GetEntry())
+        if (value != creatureEntry)
+            continue;
+
+        Guild* guild = sGuildMgr->GetGuildById(guildId);
+        if (!guild)
             continue;
 
         LOG_DEBUG("playerbots", "{} / {}: guild task complete", guild->GetName().c_str(), player->GetName().c_str());

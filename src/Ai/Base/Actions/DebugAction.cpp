@@ -9,6 +9,8 @@
 #include "MapMgr.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Spell.h"
 #include "SpellMgr.h"
 #include "TravelMgr.h"
@@ -271,15 +273,7 @@ bool DebugAction::Execute(Event event)
     }
     else if (text.find("load node") != std::string::npos)
     {
-        std::thread t(
-            []
-            {
-                TravelNodeMap::instance().removeNodes();
-                TravelNodeMap::instance().loadNodeStore();
-            });
-
-        t.detach();
-
+        PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<TravelNodeReloadOperation>());
         return true;
     }
     else if (text.find("show node") != std::string::npos)

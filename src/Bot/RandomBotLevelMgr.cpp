@@ -16,6 +16,8 @@
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotFactory.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "QueryResult.h"
 #include "Random.h"
@@ -463,22 +465,19 @@ int RandomBotLevelMgr::GetOrFlagPlayerBracket(Player* player)
     }
 
     if (targetRange >= 0)
-    {
-        bool alreadyFlagged = false;
-        ObjectGuid guid = player->GetGUID();
-        for (auto const& entry : _pendingLevelResets)
-        {
-            if (entry.botGuid == guid)
-            {
-                alreadyFlagged = true;
-                break;
-            }
-        }
-        if (!alreadyFlagged)
-            _pendingLevelResets.push_back({guid, targetRange, team});
-    }
+        FlagPendingLevelReset(player->GetGUID(), targetRange, team);
 
     return -1;
+}
+
+void RandomBotLevelMgr::FlagPendingLevelReset(ObjectGuid botGuid, int targetRange, TeamId team)
+{
+    std::lock_guard<std::mutex> lock(_pendingLevelResetsLock);
+    for (auto const& entry : _pendingLevelResets)
+        if (entry.botGuid == botGuid)
+            return;
+
+    _pendingLevelResets.push_back({botGuid, targetRange, team});
 }
 
 // Moves bots from an over-populated range into ranges that still need bots. Called once for
@@ -499,18 +498,7 @@ void RandomBotLevelMgr::RedistributeSurplusBots(std::vector<Player*>& sourceBots
             continue;
         }
 
-        ObjectGuid botGuid = bot->GetGUID();
-        bool alreadyFlagged = false;
-        for (auto const& entry : _pendingLevelResets)
-        {
-            if (entry.botGuid == botGuid)
-            {
-                alreadyFlagged = true;
-                break;
-            }
-        }
-        if (!alreadyFlagged)
-            _pendingLevelResets.push_back({botGuid, targetRange, team});
+        FlagPendingLevelReset(bot->GetGUID(), targetRange, team);
 
         actualCounts[fromRange]--;
         actualCounts[targetRange]++;
@@ -719,11 +707,18 @@ void RandomBotLevelMgr::RunLevelBracketsDistribution()
 // otherwise stopped being eligible; they are reset (and dropped) once they're confirmed safe.
 void RandomBotLevelMgr::ProcessPendingLevelResets()
 {
-    if (_pendingLevelResets.empty())
+    // Worked on outside the lock since the loop makes game calls; a bot that logs out meanwhile is dropped next run
+    std::vector<PendingResetEntry> pending;
+    {
+        std::lock_guard<std::mutex> lock(_pendingLevelResetsLock);
+        pending.swap(_pendingLevelResets);
+    }
+
+    if (pending.empty())
         return;
 
     uint32 processed = 0;
-    for (auto it = _pendingLevelResets.begin(); it != _pendingLevelResets.end();)
+    for (auto it = pending.begin(); it != pending.end();)
     {
         if (sPlayerbotAIConfig.LevelBracketsFlaggedProcessLimit > 0 &&
             processed >= sPlayerbotAIConfig.LevelBracketsFlaggedProcessLimit)
@@ -734,7 +729,7 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         if (!bot || !bot->IsInWorld() || !bot->GetSession() || bot->GetSession()->IsLoggingOut() ||
             bot->IsDuringRemoveFromWorld())
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
@@ -743,13 +738,13 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         // player's bot status changes between enqueue and processing.
         if (!sRandomPlayerbotMgr.IsRandomBot(bot))
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
         if (IsNameInExcludeList(bot, sPlayerbotAIConfig.LevelBracketsExcludeNames))
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
@@ -758,19 +753,19 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
         if (sPlayerbotAIConfig.LevelBracketsIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
         if (sPlayerbotAIConfig.LevelBracketsIgnoreFriendListed && BotInFriendList(bot, _socialFriendsList))
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
         if (sPlayerbotAIConfig.LevelBracketsIgnoreArenaTeamBots && BotInArenaTeam(bot))
         {
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             continue;
         }
 
@@ -792,7 +787,7 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
             }
             if (hasRealPlayer)
             {
-                it = _pendingLevelResets.erase(it);
+                it = pending.erase(it);
                 continue;
             }
         }
@@ -800,12 +795,20 @@ void RandomBotLevelMgr::ProcessPendingLevelResets()
         if (IsBotSafeForLevelReset(bot))
         {
             AdjustBotToRange(bot, targetRange, it->team);
-            it = _pendingLevelResets.erase(it);
+            it = pending.erase(it);
             ++processed;
         }
         else
             ++it;
     }
+
+    std::lock_guard<std::mutex> lock(_pendingLevelResetsLock);
+    for (PendingResetEntry const& entry : _pendingLevelResets)
+        if (std::none_of(pending.begin(), pending.end(),
+                [&entry](PendingResetEntry const& kept) { return kept.botGuid == entry.botGuid; }))
+            pending.push_back(entry);
+
+    _pendingLevelResets.swap(pending);
 }
 
 // =============================================================================
@@ -1022,11 +1025,19 @@ void RandomBotLevelMgr::OnBotLogin(Player* player)
 
 void RandomBotLevelMgr::OnBotLevelChanged(Player* player, uint8 oldLevel)
 {
-    if (!sRandomPlayerbotMgr.IsRandomBot(player))
+    // Only react to a natural level up.
+    uint8 const newLevel = player->GetLevel();
+    if (newLevel != oldLevel + 1)
         return;
 
-    // Only react to a natural level up.
-    if (player->GetLevel() != oldLevel + 1)
+    // GiveLevel runs on the map thread; a factory randomize has to run on the world thread
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<BotLevelResetOperation>(player->GetGUID(), newLevel));
+}
+
+void RandomBotLevelMgr::ApplyLevelChangeReset(Player* player, uint8 newLevel)
+{
+    if (!sRandomPlayerbotMgr.IsRandomBot(player))
         return;
 
     if (IsNameInExcludeList(player, sPlayerbotAIConfig.ResetBotLevelExcludeNames))
@@ -1035,8 +1046,6 @@ void RandomBotLevelMgr::OnBotLevelChanged(Player* player, uint8 oldLevel)
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
     if (sPlayerbotAIConfig.ResetBotLevelIgnoreGuildWithRealPlayers && botAI && botAI->IsInRealGuild())
         return;
-
-    uint8 newLevel = player->GetLevel();
 
     if (newLevel == 1)
         return;
@@ -1094,6 +1103,7 @@ void RandomBotLevelMgr::OnPlayerLogout(Player* player)
     // Level brackets: drop the bot from the pending-reset queue. Safe to run even when the
     // brackets sub-feature is disabled, since the queue is then always empty.
     ObjectGuid guid = player->GetGUID();
+    std::lock_guard<std::mutex> lock(_pendingLevelResetsLock);
     _pendingLevelResets.erase(
         std::remove_if(_pendingLevelResets.begin(), _pendingLevelResets.end(),
             [guid](PendingResetEntry const& entry) { return entry.botGuid == guid; }),

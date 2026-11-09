@@ -31,7 +31,8 @@ public:
     bool IsGuildTaskItem(uint32_t itemId, uint32_t guildId);
     bool CheckItemTask(uint32_t itemId, uint32_t obtained, Player* owner, Player* bot, bool byMail = false);
     void CheckKillTask(Player* owner, Unit* victim);
-    void CheckKillTaskInternal(Player* owner, Unit* victim);
+    // World thread only: queries and writes the playerbots database
+    void CheckKillTaskInternal(Player* owner, uint32 creatureEntry);
     bool CheckTaskTransfer(std::string const text, Player* owner, Player* bot);
 
 private:

@@ -1666,13 +1666,10 @@ void PlayerbotMgr::HandleMasterIncomingPacket(WorldPacket const& packet)
                     break;
                 }
 
-                // the master's packets run on its own grid's thread; its bots may be anywhere
-                if (master->GetMap()->IsParallelPhase())
-                {
-                    PlayerbotWorldThreadProcessor::instance().QueueOperation(
-                        std::make_unique<MasterBotsLogoutOperation>(master->GetGUID(), false));
-                    break;
-                }
+                // the master's packets run on its map's thread; its bots may be on other maps
+                PlayerbotWorldThreadProcessor::instance().QueueOperation(
+                    std::make_unique<MasterBotsLogoutOperation>(master->GetGUID(), false));
+                break;
             }
 
             LogoutAllBots();
@@ -1682,7 +1679,7 @@ void PlayerbotMgr::HandleMasterIncomingPacket(WorldPacket const& packet)
         case CMSG_LOGOUT_CANCEL:
         {
             Player* master = GetMaster();
-            if (master && master->GetMap()->IsParallelPhase())
+            if (master)
             {
                 PlayerbotWorldThreadProcessor::instance().QueueOperation(
                     std::make_unique<MasterBotsLogoutOperation>(master->GetGUID(), true));

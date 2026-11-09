@@ -152,7 +152,9 @@ public:
     void ScheduleTeleport(uint32 bot, uint32 time = 0);
     void ScheduleChangeStrategy(uint32 bot, uint32 time = 0);
     void HandleCommand(uint32 type, std::string const text, Player* fromPlayer, std::string channelName = "");
+    // Blocks the calling thread until the world thread answers; never call it from the world thread
     std::string const HandleRemoteCommand(std::string const request);
+    std::string const HandleRemoteCommandInternal(std::string const& request);
     void OnPlayerLogout(Player* player);
     void OnPlayerLogin(Player* player);
     void OnPlayerLoginError(uint32 bot);

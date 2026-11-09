@@ -316,22 +316,30 @@ public:
         if (lang == LANG_ADDON)
             return true;
 
+        // only the member list is read under the group lock; bot commands run without it held
+        std::vector<ObjectGuid> memberGuids;
         {
             std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
-                Player* const member = itr->GetSource();
-
-                if (member == nullptr)
-                    continue;
-
-                PlayerbotAI* const botAI = PlayerbotsMgr::instance().GetPlayerbotAI(member);
-
-                if (botAI == nullptr)
-                    continue;
-
-                botAI->HandleCommand(type, msg, player);
+                if (Player* const member = itr->GetSource())
+                    memberGuids.push_back(member->GetGUID());
             }
+        }
+
+        for (ObjectGuid const& memberGuid : memberGuids)
+        {
+            Player* const member = ObjectAccessor::FindConnectedPlayer(memberGuid);
+
+            if (member == nullptr)
+                continue;
+
+            PlayerbotAI* const botAI = PlayerbotsMgr::instance().GetPlayerbotAI(member);
+
+            if (botAI == nullptr)
+                continue;
+
+            botAI->HandleCommand(type, msg, player);
         }
 
         return true;
