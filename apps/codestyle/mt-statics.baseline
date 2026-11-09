@@ -1,0 +1,200 @@
+# mt-check baseline: mutable statics (MT020) that are not reported.
+# Format: RULE<TAB>path<TAB>normalized line text. Regenerate with
+#   python apps/codestyle/mt-check.py --quick --all --update-baseline
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_AllianceBase_to_GoldMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_AllianceBase_to_LumberMill = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Blacksmith_to_GoldMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Blacksmith_to_LumberMill = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Farm_to_Blacksmith = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Farm_to_GoldMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Farm_to_LumberMill = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Farm_to_Stable = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_HordeBase_to_Farm = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_HordeBase_to_GoldMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_HordeBase_to_LumberMill = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Stables_to_Blacksmith = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Stables_to_GoldMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AB_Stables_to_LumberMill = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCaptain_To_HordeCrossroad3 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCrossroad1_To_AllianceCrossroad2 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCrossroad1_To_AllianceMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCrossroad2_To_AllianceCaptain = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCrossroad2_To_StoneheartBunker = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceCrossroads3_To_SnowfallGraveyard = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_AllianceFortress_To_AllianceCrossroad1 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_FrostwolfGrave_To_HordeMine = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_HordeCrossroad1_To_FrostwolfGrave = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_HordeCrossroad1_To_HordeFortress = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_HordeCrossroad3_To_IcebloodTower = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_HordeSpawn_To_MainRoad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_IcebloodGrave_To_TowerBottom = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_IcebloodTower_To_HordeCaptain = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_IcebloodTower_To_IcebloodGrave = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_SnowfallGraveyard_To_HordeCaptain = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_StoneheartBunker_To_HordeCrossroad3 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_StoneheartGrave_To_AllianceCrossroad2 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_AV_TowerBottom_To_HordeCrossroad1 = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Alliance_Crossroad1Alliance_to_Crossroad2Alliance = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Alliance_Spawn_to_Crossroad1Alliance = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad1Alliance_to_Draenei_Ruins = {{2388.687f, 1576.089f, 1175.975f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad1Alliance_to_Mage_Tower = {{2380.973f, 1593.445f, 1173.189f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad1Horde_to_Blood_Elf_Tower = {{1952.907f, 1539.857f, 1174.638f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad1Horde_to_Fel_Reaver_Ruins = {{1944.301f, 1557.170f, 1176.370f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Alliance_to_Draenei_Ruins = {{2282.487f, 1581.630f, 1165.318f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Alliance_to_Flag = {{2275.622f, 1586.123f, 1164.469f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Alliance_to_Mage_Tower = {{2282.525f, 1597.721f, 1164.553f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Horde_to_Blood_Elf_Tower = {{2049.363f, 1532.337f, 1163.178f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Horde_to_Fel_Reaver_Ruins = {{2052.267f, 1555.692f, 1163.147f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Crossroad2Horde_to_Flag = {{2059.276f, 1546.143f, 1162.394f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Draenei_Ruins_to_Blood_Elf_Tower = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Fel_Reaver_to_Mage_Tower = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_EY_Horde_Crossroad1Horde_to_Crossroad2Horde = {{1951.647f, 1545.187f, 1174.831f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Alliance_Base = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Docks_Crossroad_to_Docks_Flag = {{650.132f, -445.811f, 28.503f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Docks_Second_Crossroad_to_Ally_Docks_Crossroad = {{477.702f, -605.757f, 25.714f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Front_Crossroad_to_Ally_Dock_Crossroad = {{524.955f, -799.002f, 19.498f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Front_Crossroad_to_Hangar_First_Crossroad = {{524.955f, -799.002f, 19.498f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Front_Crossroad_to_Workshop = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Keep_to_Ally_Dock_Crossroad = {{434.768f, -833.976f, 46.090f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Keep_to_Ally_Front_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Keep_to_Hangar_First_Crossroad = {{434.768f, -833.976f, 46.090f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Ally_Keep_to_Quarry_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Central_Graveyard_to_Workshop = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Docks_Crossroad_to_Docks_Flag = {{907.1394f, -380.470f, 11.912f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Docks_Graveyard_to_Docks_Flag = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Hangar_First_Crossroad_to_Hangar_Second_Crossroad = {{512.962f, -945.951f, 39.382f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Hangar_Second_Crossroad_to_Hangar_Flag = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Hanger_to_Workshop = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Base = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Dock_Crossroad_to_Docks_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Dock_Crossroad_to_Refinery_Crossroad = {{1034.226f, -653.581f, 24.432f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_East_Gate_to_Horde_Keep = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Front_Crossroad_to_Horde_Dock_Crossroad = {{991.4235f, -807.672f, 21.788f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Front_Crossroad_to_Horde_Hangar_Crossroad = {{991.4235f, -807.672f, 21.788f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Front_Crossroad_to_Workshop = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Hangar_Crossroad_to_Hangar_Flag = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Keep_to_Horde_Dock_Crossroad = {{1128.646f, -763.221f, 48.385f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Keep_to_Horde_Front_Crossroad = {{1128.646f, -763.221f, 48.385f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Keep_to_Horde_Hangar_Crossroad = {{1128.646f, -763.221f, 48.385f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Horde_Side_Gate_to_Refinery_Base = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Lower_Graveyard_Crossroad_to_Ally_Docks_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Lower_Graveyard_Crossroad_to_Ally_Docks_Second_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Lower_Graveyard_to_Lower_Graveyard_Crossroad = {{443.095f, -310.797f, 51.749f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Quarry_Crossroad_to_Hangar_Second_Crossroad = {{380.671f, -1023.51f, 29.369f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Quarry_Crossroad_to_Quarry_Flag = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Refinery_Crossroad_to_Docks_Crossroad = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Refinery_Crossroad_to_Refinery_Base = {{1148.358f, -503.947f, 23.423f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_South_West_Crossroads = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Workshop_to_North_West = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_IC_Workshop_to_Workshop_Keep = {{773.792f, -825.637f, 8.127f, nullptr},
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceFlagRoom_to_AllianceGraveyard = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceGraveyardJump = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceGraveyardLower_to_AllianceTunnel = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceGraveyardLower_to_HordeFlagRoom = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceGraveyard_to_AllianceTunnel = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceTunnel_to_AllianceBaseRoof = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceTunnel_to_AllianceFlagRoom = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_AllianceTunnel_to_HordeTunnel = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeGraveyardJump = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeGraveyardLower_to_AllianceFlagRoom = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeGraveyardLower_to_HordeTunnel = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeGraveyard_to_HordeTunnel = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeTunnel_to_HordeBaseRoof = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	BattleBotPath vPath_WSG_HordeTunnel_to_HordeFlagRoom = {
+MT020	src/Ai/Base/Actions/BattleGroundTactics.cpp	static std::unordered_map<uint32, BGStrategyData> bgStrategies;
+MT020	src/Ai/Base/Actions/CheckMountStateAction.h	static std::unordered_map<uint32, PreferredMountCache> mountCache;
+MT020	src/Ai/Base/Actions/EmoteAction.h	static std::map<std::string, uint32> emotes;
+MT020	src/Ai/Base/Actions/EmoteAction.h	static std::map<std::string, uint32> textEmotes;
+MT020	src/Ai/Base/Actions/EquipGlyphsAction.cpp	std::unordered_map<uint32, EquipGlyphsAction::GlyphInfo> s_GlyphCache;
+MT020	src/Ai/Base/Actions/InventoryChangeFailureAction.h	static std::map<InventoryResult, std::string> messages;
+MT020	src/Ai/Base/Actions/MailAction.h	static std::map<std::string, MailProcessor*> processors;
+MT020	src/Ai/Base/Actions/ReadyCheckAction.cpp	static std::vector<std::unique_ptr<ReadyChecker>> checkers;
+MT020	src/Ai/Base/Actions/SuggestWhatToDoAction.h	static std::map<std::string, uint8> factions;
+MT020	src/Ai/Base/Actions/SuggestWhatToDoAction.h	static std::map<std::string, uint8> instances;
+MT020	src/Ai/Class/Dk/DKAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Dk/DKAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Dk/DKAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Dk/DKAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Druid/DruidAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Druid/DruidAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Druid/DruidAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Druid/DruidAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Hunter/HunterAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Hunter/HunterAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Hunter/HunterAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Hunter/HunterAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Mage/MageAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Mage/MageAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Mage/MageAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Mage/MageAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Paladin/PaladinAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Paladin/PaladinAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Paladin/PaladinAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Paladin/PaladinAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Priest/PriestAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Priest/PriestAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Priest/PriestAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Priest/PriestAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Rogue/RogueAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Rogue/RogueAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Rogue/RogueAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Rogue/RogueAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Shaman/ShamanAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Shaman/ShamanAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Shaman/ShamanAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Shaman/ShamanAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Warlock/WarlockActions.cpp	static std::unordered_map<ObjectGuid, uint32> soulstoneReservations;
+MT020	src/Ai/Class/Warlock/WarlockAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Warlock/WarlockAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Warlock/WarlockAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Warlock/WarlockAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Class/Warrior/WarriorAiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Ai/Class/Warrior/WarriorAiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Ai/Class/Warrior/WarriorAiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Ai/Class/Warrior/WarriorAiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Ai/Raid/BT/BTHelpers.cpp	std::unordered_map<uint32, ObjectGuid> eastFlameGuid;
+MT020	src/Ai/Raid/BT/BTHelpers.cpp	std::unordered_map<uint32, ObjectGuid> westFlameGuid;
+MT020	src/Ai/Raid/Hyjal/Util/HyjalHelpers.cpp	std::unordered_map<uint32, HyjalInstanceState> hyjalStates;
+MT020	src/Ai/Raid/ICC/ICCScripts.cpp	std::unordered_map<uint32, IcecrownHelpers::IccInstanceState> g_state;
+MT020	src/Ai/Raid/Kara/KaraHelpers.cpp	std::unordered_map<uint32, ObjectGuid> currentBlueBlocker;
+MT020	src/Ai/Raid/Kara/KaraHelpers.cpp	std::unordered_map<uint32, ObjectGuid> currentGreenBlocker;
+MT020	src/Ai/Raid/Kara/KaraHelpers.cpp	std::unordered_map<uint32, ObjectGuid> currentRedBlocker;
+MT020	src/Ai/Raid/Mag/Util/MagHelpers.cpp	std::unordered_map<uint32, MagInstanceState> magStates;
+MT020	src/Ai/Raid/RS/Action/RSActions_BAL.cpp	std::map<std::pair<uint32, ObjectGuid>, MarkInfo> gMarkedAnchors;
+MT020	src/Ai/Raid/RS/Action/RSActions_SAV.cpp	std::map<std::pair<uint32, ObjectGuid>, int> g_savianaBeaconSlot;
+MT020	src/Ai/Raid/RS/Action/RSActions_SAV.cpp	std::map<std::pair<uint32, ObjectGuid>, int> g_savianaMeleeSlot;
+MT020	src/Ai/Raid/RS/RSScripts.cpp	static std::unordered_map<uint32, RsInstanceState> instanceStates;
+MT020	src/Ai/Raid/Uld/Util/UldBossHelper.h	static std::unordered_map<ObjectGuid, std::time_t> _lastRoleSwapTime;
+MT020	src/Ai/Raid/Uld/Util/UldBossHelper.h	static std::unordered_map<ObjectGuid, time_t> _harpoonCooldowns;
+MT020	src/Ai/Raid/ZA/ZAHelpers.cpp	std::unordered_map<uint32, ZaInstanceState> zaStates;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, ChatMsg> chats;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> consumableSubClasses;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> itemQualities;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> projectileSubClasses;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> skills;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> slots;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<std::string, uint32> tradeSubClasses;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<uint8, std::map<uint8, std::string>> specs;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<uint8, std::string> classes;
+MT020	src/Bot/Cmd/ChatHelper.h	static std::map<uint8, std::string> races;
+MT020	src/Bot/Engine/AiObjectContext.h	static SharedNamedObjectContextList<Action> sharedActionContexts;
+MT020	src/Bot/Engine/AiObjectContext.h	static SharedNamedObjectContextList<Strategy> sharedStrategyContexts;
+MT020	src/Bot/Engine/AiObjectContext.h	static SharedNamedObjectContextList<Trigger> sharedTriggerContexts;
+MT020	src/Bot/Engine/AiObjectContext.h	static SharedNamedObjectContextList<UntypedValue> sharedValueContexts;
+MT020	src/Bot/Engine/Engine.cpp	static std::map<std::pair<std::type_index, bool>, std::vector<TriggerNode*>> cache;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::list<uint32> classQuestIds;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::list<uint32> specialQuestIds;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::unordered_map<uint32, std::vector<TrainerSpellIndexes>> trainerSpellCache;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::vector<uint32> ccBreakTrinketCache;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::vector<uint32> enchantGemIdCache;
+MT020	src/Bot/Factory/PlayerbotFactory.h	static std::vector<uint32> enchantSpellIdCache;
+MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
+MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::map<ArenaType, uint32> _configTargets;
+MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::vector<std::string> _availableArenaTeamNames;
+MT020	src/Bot/PlayerbotAI.h	static std::vector<std::string> dispel_whitelist;
+MT020	src/Bot/PlayerbotMgr.h	static std::unordered_map<ObjectGuid, PendingBotLogin> botLoading;
+MT020	src/Bot/RandomPlayerbotMgr.cpp	static time_t missingBotsTimer = 0;
+MT020	src/Mgr/Item/BisListMgr.h	static BisListMgr inst;
+MT020	src/Mgr/Item/RandomItemMgr.h	static std::unordered_set<uint32> itemCache;
+MT020	src/Mgr/Travel/TravelMgr.cpp	static std::map<uint8, std::map<uint8, std::string>> specs;
+MT020	src/Mgr/Travel/TravelMgr.cpp	static std::map<uint8, std::string> classes;
