@@ -1,0 +1,7 @@
+# mt-check baseline: existing hits that are not reported.
+# Format: RULE<TAB>path<TAB>normalized line text. Regenerate with
+#   python apps/codestyle/mt-check.py --quick --all --update-baseline
+MT001	src/Bot/Factory/RandomPlayerbotFactory.cpp	delete playerBot;
+MT001	src/Bot/Factory/RandomPlayerbotFactory.cpp	delete session;
+MT001	src/Bot/PlayerbotMgr.cpp	delete botWorldSessionPtr; // finally delete the bot's WorldSession
+MT001	src/Bot/PlayerbotMgr.cpp	delete session;

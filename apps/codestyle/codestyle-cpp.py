@@ -2,6 +2,7 @@ import io
 import os
 import sys
 import re
+import subprocess
 
 # Get the src directory of the project
 src_directory = os.path.join(os.getcwd(), 'src')
@@ -31,8 +32,28 @@ results = {
     "NpcFlagHelpers check": "Passed",
     "ItemFlagHelpers check": "Passed",
     "ItemTemplateFlagHelpers check": "Passed",
-    "Qualifier alignment check": "Passed"
+    "Qualifier alignment check": "Passed",
+    "Map threading check": "Passed"
 }
+
+# Map threading checker of the core this module is checked out in (modules/mod-playerbots),
+# and the git ref its diff mode compares against. Skipped when the module is checked out alone.
+def find_mt_check() -> str:
+    # os.getcwd() resolves symlinks, so also try the shell's logical directory ($PWD; MSYS "/d/..." form on Windows)
+    roots = [os.getcwd()]
+    logical = os.environ.get('PWD', '')
+    if os.name == 'nt':
+        logical = re.sub(r'^/([A-Za-z])/', r'\1:/', logical)
+    if logical:
+        roots.append(logical)
+    for root in roots:
+        path = os.path.normpath(os.path.join(root, '..', '..', 'apps', 'codestyle', 'mt-check.py'))
+        if os.path.isfile(path):
+            return path
+    return ''
+
+mt_check_script = find_mt_check()
+mt_check_base_ref = 'intramap-v2-start'
 
 # Main function to parse all the files of the project
 def parsing_file(directory: str) -> None:
@@ -65,6 +86,8 @@ def parsing_file(directory: str) -> None:
                 except UnicodeDecodeError:
                     print(f"\nCould not decode file {file_path}")
                     sys.exit(1)
+    # Whole-tree check, not per file
+    map_threading_check(os.path.dirname(directory))
     # Output the results
     print("")
     for check, result in results.items():
@@ -284,6 +307,30 @@ def misc_codestyle_check(file: io, file_path: str) -> None:
     if check_failed:
         error_handler = True
         results["Misc codestyle check"] = "Failed"
+
+# Map threading patterns (the core's apps/codestyle/mt-check.py, quick regex tier). Checks the changes
+# since mt_check_base_ref when that ref exists, else the whole tree; existing hits are in this module's
+# apps/codestyle/mt-check.baseline.
+def map_threading_check(repo_root: str) -> None:
+    global error_handler, results
+    if not os.path.isfile(mt_check_script):
+        results["Map threading check"] = "Skipped"
+        return
+    args = [sys.executable, mt_check_script, '--quick', '--root', repo_root]
+    try:
+        ref = subprocess.run(['git', '-C', repo_root, 'rev-parse', '--verify', '-q', mt_check_base_ref + '^{commit}'],
+                             capture_output=True)
+        has_ref = ref.returncode == 0
+    except OSError:
+        has_ref = False
+    args += ['--base', mt_check_base_ref] if has_ref else ['--all']
+    proc = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=repo_root)
+    output = (proc.stdout + proc.stderr).strip()
+    if output:
+        print(output)
+    if proc.returncode != 0:
+        error_handler = True
+        results["Map threading check"] = "Failed"
 
 # Main function
 parsing_file(src_directory)
