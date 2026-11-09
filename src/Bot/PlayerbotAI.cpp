@@ -74,14 +74,15 @@ constexpr uint32 SPELL_GRAVITY_LAPSE_TK = 39432;
 constexpr uint32 SPELL_GRAVITY_LAPSE_MGT = 44226;
 constexpr uint32 VEHICLE_FLAG_FIXED_POSITION = 0x00200000;
 
-// Packets of a master that its bots react to (PlayerbotMgr skips the walk over the bots for any other packet)
-struct MasterPacketHandler
+// A packet that bots react to, with the strategy trigger that handles it
+struct PacketHandlerEntry
 {
     uint16 opcode;
     char const* handler;
 };
 
-constexpr MasterPacketHandler MASTER_INCOMING_HANDLERS[] = {
+// Packets of a master that its bots react to (PlayerbotMgr skips the walk over the bots for any other packet)
+constexpr PacketHandlerEntry MASTER_INCOMING_HANDLERS[] = {
     {CMSG_GAMEOBJ_USE, "use game object"},
     {CMSG_AREATRIGGER, "area trigger"},
     {CMSG_GOSSIP_HELLO, "gossip hello"},
@@ -102,17 +103,60 @@ constexpr MasterPacketHandler MASTER_INCOMING_HANDLERS[] = {
     {CMSG_PUSHQUESTTOPARTY, "quest share"},
 };
 
-constexpr MasterPacketHandler MASTER_OUTGOING_HANDLERS[] = {
+constexpr PacketHandlerEntry MASTER_OUTGOING_HANDLERS[] = {
     {SMSG_PARTY_COMMAND_RESULT, "party command"},
     {MSG_RAID_READY_CHECK, "ready check"},
     {MSG_RAID_READY_CHECK_FINISHED, "ready check finished"},
     {SMSG_QUESTGIVER_OFFER_REWARD, "questgiver quest details"},
 };
 
+// Packets sent to a bot that its strategies react to (queued for the "packet" triggers)
+constexpr PacketHandlerEntry BOT_OUTGOING_HANDLERS[] = {
+    {SMSG_PETITION_SHOW_SIGNATURES, "petition offer"},
+    {SMSG_GROUP_INVITE, "group invite"},
+    {SMSG_GUILD_INVITE, "guild invite"},
+    {BUY_ERR_NOT_ENOUGHT_MONEY, "not enough money"},
+    {BUY_ERR_REPUTATION_REQUIRE, "not enough reputation"},
+    {SMSG_GROUP_SET_LEADER, "group set leader"},
+    {SMSG_FORCE_RUN_SPEED_CHANGE, "check mount state"},
+    {SMSG_RESURRECT_REQUEST, "resurrect request"},
+    {SMSG_INVENTORY_CHANGE_FAILURE, "cannot equip"},
+    {SMSG_TRADE_STATUS, "trade status"},
+    {SMSG_TRADE_STATUS_EXTENDED, "trade status extended"},
+    {SMSG_LOOT_RESPONSE, "loot response"},
+    {SMSG_ITEM_PUSH_RESULT, "item push result"},
+    {SMSG_LOOT_ROLL_WON, "loot roll won"},
+    {SMSG_PARTY_COMMAND_RESULT, "party command"},
+    {SMSG_LEVELUP_INFO, "levelup"},
+    {SMSG_LOG_XPGAIN, "xpgain"},
+    {SMSG_CAST_FAILED, "cast failed"},
+    {SMSG_DUEL_REQUESTED, "duel requested"},
+    {SMSG_INVENTORY_CHANGE_FAILURE, "inventory change failure"},
+    {SMSG_BATTLEFIELD_STATUS, "bg status"},
+    {SMSG_LFG_ROLE_CHECK_UPDATE, "lfg role check"},
+    {SMSG_LFG_PROPOSAL_UPDATE, "lfg proposal"},
+    {SMSG_TEXT_EMOTE, "receive text emote"},
+    {SMSG_EMOTE, "receive emote"},
+    {SMSG_LOOT_START_ROLL, "master loot roll"},
+    {SMSG_ARENA_TEAM_INVITE, "arena team invite"},
+    {SMSG_GROUP_DESTROYED, "group destroyed"},
+    {SMSG_GROUP_LIST, "group list"},
+    // quest packets (SMSG_QUESTUPDATE_ADD_ITEM is no longer sent)
+    {SMSG_QUESTUPDATE_COMPLETE, "quest update complete"},
+    {SMSG_QUESTUPDATE_ADD_KILL, "quest update add kill"},
+    {SMSG_QUEST_CONFIRM_ACCEPT, "confirm quest"},
+};
+
+// Packets sent to a bot that HandleBotOutgoingPacket handles itself (its switch cases)
+constexpr uint16 BOT_OUTGOING_DIRECT_OPCODES[] = {
+    SMSG_SPELL_FAILURE,   SMSG_SPELL_DELAYED,     SMSG_EMOTE,           SMSG_MESSAGECHAT,
+    SMSG_FORCE_MOVE_ROOT, SMSG_FORCE_MOVE_UNROOT, SMSG_MOVE_KNOCK_BACK, SMSG_DISMOUNT,
+};
+
 template <std::size_t N>
-bool HasMasterPacketHandler(MasterPacketHandler const (&handlers)[N], uint16 opcode)
+bool HasMasterPacketHandler(PacketHandlerEntry const (&handlers)[N], uint16 opcode)
 {
-    for (MasterPacketHandler const& entry : handlers)
+    for (PacketHandlerEntry const& entry : handlers)
         if (entry.opcode == opcode)
             return true;
 
@@ -231,49 +275,15 @@ PlayerbotAI::PlayerbotAI(Player* bot)
     currentEngine = engines[BOT_STATE_NON_COMBAT];
     currentState = BOT_STATE_NON_COMBAT;
 
-    for (MasterPacketHandler const& entry : MASTER_INCOMING_HANDLERS)
+    for (PacketHandlerEntry const& entry : MASTER_INCOMING_HANDLERS)
         masterIncomingPacketHandlers.AddHandler(entry.opcode, entry.handler);
-    for (MasterPacketHandler const& entry : MASTER_OUTGOING_HANDLERS)
+    for (PacketHandlerEntry const& entry : MASTER_OUTGOING_HANDLERS)
         masterOutgoingPacketHandlers.AddHandler(entry.opcode, entry.handler);
     // masterIncomingPacketHandlers.AddHandler(CMSG_GAMEOBJ_USE, "use game object");
     // masterIncomingPacketHandlers.AddHandler(CMSG_LOOT_ROLL, "loot roll");
 
-    botOutgoingPacketHandlers.AddHandler(SMSG_PETITION_SHOW_SIGNATURES, "petition offer");
-    botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_INVITE, "group invite");
-    botOutgoingPacketHandlers.AddHandler(SMSG_GUILD_INVITE, "guild invite");
-    botOutgoingPacketHandlers.AddHandler(BUY_ERR_NOT_ENOUGHT_MONEY, "not enough money");
-    botOutgoingPacketHandlers.AddHandler(BUY_ERR_REPUTATION_REQUIRE, "not enough reputation");
-    botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_SET_LEADER, "group set leader");
-    botOutgoingPacketHandlers.AddHandler(SMSG_FORCE_RUN_SPEED_CHANGE, "check mount state");
-    botOutgoingPacketHandlers.AddHandler(SMSG_RESURRECT_REQUEST, "resurrect request");
-    botOutgoingPacketHandlers.AddHandler(SMSG_INVENTORY_CHANGE_FAILURE, "cannot equip");
-    botOutgoingPacketHandlers.AddHandler(SMSG_TRADE_STATUS, "trade status");
-    botOutgoingPacketHandlers.AddHandler(SMSG_TRADE_STATUS_EXTENDED, "trade status extended");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LOOT_RESPONSE, "loot response");
-    botOutgoingPacketHandlers.AddHandler(SMSG_ITEM_PUSH_RESULT, "item push result");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LOOT_ROLL_WON, "loot roll won");
-    botOutgoingPacketHandlers.AddHandler(SMSG_PARTY_COMMAND_RESULT, "party command");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LEVELUP_INFO, "levelup");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LOG_XPGAIN, "xpgain");
-    botOutgoingPacketHandlers.AddHandler(SMSG_CAST_FAILED, "cast failed");
-    botOutgoingPacketHandlers.AddHandler(SMSG_DUEL_REQUESTED, "duel requested");
-    botOutgoingPacketHandlers.AddHandler(SMSG_INVENTORY_CHANGE_FAILURE, "inventory change failure");
-    botOutgoingPacketHandlers.AddHandler(SMSG_BATTLEFIELD_STATUS, "bg status");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LFG_ROLE_CHECK_UPDATE, "lfg role check");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LFG_PROPOSAL_UPDATE, "lfg proposal");
-    botOutgoingPacketHandlers.AddHandler(SMSG_TEXT_EMOTE, "receive text emote");
-    botOutgoingPacketHandlers.AddHandler(SMSG_EMOTE, "receive emote");
-    botOutgoingPacketHandlers.AddHandler(SMSG_LOOT_START_ROLL, "master loot roll");
-    botOutgoingPacketHandlers.AddHandler(SMSG_ARENA_TEAM_INVITE, "arena team invite");
-    botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_DESTROYED, "group destroyed");
-    botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_LIST, "group list");
-
-    // quest packet
-    botOutgoingPacketHandlers.AddHandler(SMSG_QUESTUPDATE_COMPLETE, "quest update complete");
-    botOutgoingPacketHandlers.AddHandler(SMSG_QUESTUPDATE_ADD_KILL, "quest update add kill");
-    // SMSG_QUESTUPDATE_ADD_ITEM no longer used
-    // botOutgoingPacketHandlers.AddHandler(SMSG_QUESTUPDATE_ADD_ITEM, "quest update add item");
-    botOutgoingPacketHandlers.AddHandler(SMSG_QUEST_CONFIRM_ACCEPT, "confirm quest");
+    for (PacketHandlerEntry const& entry : BOT_OUTGOING_HANDLERS)
+        botOutgoingPacketHandlers.AddHandler(entry.opcode, entry.handler);
 }
 
 PlayerbotAI::~PlayerbotAI()
@@ -1314,6 +1324,7 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
         return;
     }
 
+    // A case added here must be added to BOT_OUTGOING_DIRECT_OPCODES too, or the session drops the packet
     switch (packet.GetOpcode())
     {
         case SMSG_SPELL_FAILURE:
@@ -1610,6 +1621,21 @@ int32 PlayerbotAI::CalculateGlobalCooldown(uint32 spellid)
         return sPlayerbotAIConfig.GlobalCoolDown;
 
     return sPlayerbotAIConfig.ReactDelay;
+}
+
+OpcodeSet const& PlayerbotAI::GetBotPacketInterest()
+{
+    static OpcodeSet const interest = []
+    {
+        OpcodeSet opcodes;
+        for (PacketHandlerEntry const& entry : BOT_OUTGOING_HANDLERS)
+            opcodes.set(entry.opcode);
+        for (uint16 opcode : BOT_OUTGOING_DIRECT_OPCODES)
+            opcodes.set(opcode);
+        return opcodes;
+    }();
+
+    return interest;
 }
 
 bool PlayerbotAI::HandlesMasterIncomingOpcode(uint16 opcode)

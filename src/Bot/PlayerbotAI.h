@@ -424,6 +424,8 @@ public:
     void HandleMasterIncomingPacket(WorldPacket const& packet);
     void HandleMasterOutgoingPacket(WorldPacket const& packet);
     // True if bots react to this packet from / to their master
+    // The packets HandleBotOutgoingPacket reacts to; a bot's session drops the others (WorldSession::SetPacketInterest)
+    static OpcodeSet const& GetBotPacketInterest();
     static bool HandlesMasterIncomingOpcode(uint16 opcode);
     static bool HandlesMasterOutgoingOpcode(uint16 opcode);
     void HandleTeleportAck();

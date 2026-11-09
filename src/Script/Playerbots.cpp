@@ -485,25 +485,6 @@ public:
     }
 };
 
-class PlayerbotsAllMapScript : public AllMapScript
-{
-public:
-    PlayerbotsAllMapScript() : AllMapScript("PlayerbotsAllMapScript", {
-        ALLMAPHOOK_CAN_SEND_OBJECT_UPDATES_TO_PLAYER
-    }) {}
-
-    // Bots have no client to render object updates; only self bots still need them
-    bool CanSendObjectUpdatesToPlayer(Map* /*map*/, Player* player) override
-    {
-        PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
-
-        if (botAI == nullptr)
-            return true;
-
-        return IsSelfBot(player);
-    }
-};
-
 class PlayerbotsGlobalScript : public GlobalScript
 {
 public:
@@ -656,7 +637,6 @@ void AddPlayerbotsScripts()
     new PlayerbotsMiscScript();
     new PlayerbotsServerScript();
     new PlayerbotsSessionScript();
-    new PlayerbotsAllMapScript();
     new PlayerbotsGlobalScript();
     new PlayerbotsWorldScript();
     new PlayerBotsBGScript();

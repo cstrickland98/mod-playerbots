@@ -158,6 +158,8 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
     WorldSession* botSession =
         new WorldSession(accountId, "", 0x0, nullptr, SEC_PLAYER, EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0),
                          sWorld->GetDefaultDbcLocale(), 0, false, false, 0);
+    // No client: broadcasts and object updates skip the bot for the packets its AI ignores
+    botSession->SetPacketInterest(&PlayerbotAI::GetBotPacketInterest());
 
     botLoading.emplace(playerGuid, PendingBotLogin{masterAccountId, botSession, false});
 
