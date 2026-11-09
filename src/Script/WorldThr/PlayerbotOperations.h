@@ -103,6 +103,8 @@ public:
 
     std::string GetName() const override { return "GroupInvite"; }
 
+    bool MustHappen() const override { return true; }
+
     bool IsValid() const override
     {
         // Check if bot still exists and is online
@@ -143,6 +145,8 @@ public:
     ObjectGuid GetBotGuid() const override { return m_inviterGuid; }
     uint32 GetPriority() const override { return 50; }
     std::string GetName() const override { return "GroupInviteOpcode"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override
     {
@@ -195,6 +199,8 @@ public:
 
     std::string GetName() const override { return "GroupRemoveMember"; }
 
+    bool MustHappen() const override { return true; }
+
     bool IsValid() const override
     {
         Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
@@ -241,6 +247,8 @@ public:
     uint32 GetPriority() const override { return 50; }
 
     std::string GetName() const override { return "GroupConvertToRaid"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override
     {
@@ -293,6 +301,8 @@ public:
     uint32 GetPriority() const override { return 50; }
 
     std::string GetName() const override { return "GroupSetLeader"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override
     {
@@ -412,6 +422,8 @@ public:
 
     std::string GetName() const override { return "ArenaGroupFormation"; }
 
+    bool MustHappen() const override { return true; }
+
     bool IsValid() const override { return ObjectAccessor::FindPlayer(m_leaderGuid) != nullptr; }
 
 private:
@@ -447,6 +459,8 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
     uint32 GetPriority() const override { return 70; }
     std::string GetName() const override { return "BotLogoutGroupCleanup"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override
     {
@@ -484,6 +498,7 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
     uint32 GetPriority() const override { return 70; }
     std::string GetName() const override { return "BotLogout"; }
+    bool MustHappen() const override { return true; }
     bool IsValid() const override { return ObjectAccessor::FindConnectedPlayer(m_botGuid) != nullptr; }
 
 private:
@@ -515,6 +530,7 @@ public:
     ObjectGuid GetBotGuid() const override { return m_masterGuid; }
     uint32 GetPriority() const override { return 70; }
     std::string GetName() const override { return "MasterBotsLogout"; }
+    bool MustHappen() const override { return true; }
     bool IsValid() const override { return ObjectAccessor::FindConnectedPlayer(m_masterGuid) != nullptr; }
 
 private:
@@ -542,6 +558,8 @@ public:
     uint32 GetPriority() const override { return 50; }  // High priority
 
     std::string GetName() const override { return "AddPlayerBot"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override
     {
@@ -588,6 +606,8 @@ public:
     uint32 GetPriority() const override { return 100; }
     std::string GetName() const override { return "OnBotLogin"; }
 
+    bool MustHappen() const override { return true; }
+
     bool IsValid() const override { return ObjectAccessor::FindConnectedPlayer(m_botGuid) != nullptr; }
 
 private:
@@ -613,6 +633,8 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
 
     std::string GetName() const override { return "ArenaTeamAssign"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
 
@@ -649,6 +671,8 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
 
     std::string GetName() const override { return "ArenaTeamDropMember"; }
+
+    bool MustHappen() const override { return true; }
 
     bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
 

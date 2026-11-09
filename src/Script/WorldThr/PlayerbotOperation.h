@@ -78,6 +78,15 @@ public:
      * @return true if operation should be executed, false to skip
      */
     virtual bool IsValid() const { return true; }
+
+    /**
+     * @brief Whether this operation may never be dropped when the queue is full
+     *
+     * Must-happen operations go to an uncapped queue that is drained before best-effort ones.
+     *
+     * @return true if the operation must not be dropped
+     */
+    virtual bool MustHappen() const { return false; }
 };
 
 /**

@@ -23,8 +23,9 @@
  * Architecture:
  * - Map threads queue operations via QueueOperation()
  * - World thread processes operations via Update() (called from WorldScript::OnUpdate)
- * - Operations are processed in priority order
- * - Thread-safe queue protected by mutex
+ * - Two FIFO queues: must-happen operations (uncapped, drained first) and best-effort operations
+ *   (capped at m_maxQueueSize, dropped when full)
+ * - Both queues protected by one mutex
  *
  * Usage:
  *   auto op = std::make_unique<MyOperation>(botGuid, params);
@@ -54,10 +55,11 @@ public:
      * @brief Queue an operation for execution in the world thread
      *
      * Thread-safe method that can be called from any thread (typically map threads).
-     * The operation will be executed later during Update().
+     * The operation will be executed later during Update(). Operations whose MustHappen() is true
+     * are never dropped; others are dropped when the best-effort queue is full.
      *
      * @param operation Unique pointer to the operation (ownership is transferred)
-     * @return true if operation was queued, false if queue is full
+     * @return true if operation was queued, false if it was null or the best-effort queue is full
      */
     bool QueueOperation(std::unique_ptr<PlayerbotOperation> operation);
 
@@ -66,9 +68,22 @@ public:
      *
      * Thread-safe method for monitoring queue size.
      *
-     * @return Number of operations waiting to be processed
+     * @return Number of operations waiting to be processed, both queues combined
      */
     uint32 GetQueueSize() const;
+
+    struct QueueSizes
+    {
+        uint32 mustHappen = 0;
+        uint32 bestEffort = 0;
+
+        uint32 Total() const { return mustHappen + bestEffort; }
+    };
+
+    /**
+     * @brief Get the size of each queue (thread-safe)
+     */
+    QueueSizes GetQueueSizes() const;
 
     /**
      * @brief Clear all queued operations
@@ -85,8 +100,10 @@ public:
         uint64 totalOperationsProcessed = 0;
         uint64 totalOperationsFailed = 0;
         uint64 totalOperationsSkipped = 0;
-        uint32 currentQueueSize = 0;
-        uint32 maxQueueSize = 0;
+        uint32 currentQueueSize = 0;            // both queues combined
+        uint32 currentMustHappenQueueSize = 0;
+        uint32 currentBestEffortQueueSize = 0;
+        uint32 maxQueueSize = 0;                // peak of currentQueueSize
         uint32 averageExecutionTimeMs = 0;
     };
 
@@ -135,13 +152,18 @@ private:
      */
     void CheckQueueHealth();
 
-    // Thread-safe queue
+    // Caller must hold m_queueMutex
+    QueueSizes GetQueueSizesLocked() const;
+    void UpdateQueueSizeStatsLocked();
+
+    // Thread-safe queues, both guarded by m_queueMutex
     mutable std::mutex m_queueMutex;
-    std::queue<std::unique_ptr<PlayerbotOperation>> m_operationQueue;
+    std::queue<std::unique_ptr<PlayerbotOperation>> m_mustHappenQueue;
+    std::queue<std::unique_ptr<PlayerbotOperation>> m_operationQueue;  // best-effort, capped
 
     // Configuration
     bool m_enabled;
-    uint32 m_maxQueueSize;           // Maximum operations in queue
+    uint32 m_maxQueueSize;           // Maximum operations in the best-effort queue
     uint32 m_batchSize;              // Operations to process per Update()
     uint32 m_queueWarningThreshold;  // Warn when queue reaches this percentage
 

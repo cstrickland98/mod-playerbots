@@ -38,30 +38,30 @@ bool PlayerbotWorldThreadProcessor::QueueOperation(std::unique_ptr<PlayerbotOper
         return false;
     }
 
+    bool const mustHappen = operation->MustHappen();
+
     std::lock_guard<std::mutex> lock(m_queueMutex);
 
-    // Check if queue is full
-    if (m_operationQueue.size() >= m_maxQueueSize)
+    if (mustHappen)
+        m_mustHappenQueue.push(std::move(operation));
+    else
     {
-        LOG_ERROR("playerbots",
-                  "PlayerbotWorldThreadProcessor queue is full ({} operations). Dropping operation: {}",
-                  m_maxQueueSize, operation->GetName());
+        if (m_operationQueue.size() >= m_maxQueueSize)
+        {
+            LOG_ERROR("playerbots",
+                      "PlayerbotWorldThreadProcessor best-effort queue is full ({} operations, {} must-happen "
+                      "pending). Dropping operation: {}",
+                      m_maxQueueSize, m_mustHappenQueue.size(), operation->GetName());
 
-        std::lock_guard<std::mutex> statsLock(m_statsMutex);
-        m_stats.totalOperationsSkipped++;
-        return false;
+            std::lock_guard<std::mutex> statsLock(m_statsMutex);
+            m_stats.totalOperationsSkipped++;
+            return false;
+        }
+
+        m_operationQueue.push(std::move(operation));
     }
 
-    // Queue the operation
-    m_operationQueue.push(std::move(operation));
-
-    // Update statistics
-    {
-        std::lock_guard<std::mutex> statsLock(m_statsMutex);
-        m_stats.currentQueueSize = static_cast<uint32>(m_operationQueue.size());
-        m_stats.maxQueueSize = std::max(m_stats.maxQueueSize, m_stats.currentQueueSize);
-    }
-
+    UpdateQueueSizeStatsLocked();
     return true;
 }
 
@@ -74,16 +74,20 @@ void PlayerbotWorldThreadProcessor::ProcessBatch()
     {
         std::lock_guard<std::mutex> lock(m_queueMutex);
 
-        // Extract up to batchSize operations
+        // Extract up to batchSize operations, must-happen first
+        while (!m_mustHappenQueue.empty() && batch.size() < m_batchSize)
+        {
+            batch.push_back(std::move(m_mustHappenQueue.front()));
+            m_mustHappenQueue.pop();
+        }
+
         while (!m_operationQueue.empty() && batch.size() < m_batchSize)
         {
             batch.push_back(std::move(m_operationQueue.front()));
             m_operationQueue.pop();
         }
 
-        // Update current queue size stat
-        std::lock_guard<std::mutex> statsLock(m_statsMutex);
-        m_stats.currentQueueSize = static_cast<uint32>(m_operationQueue.size());
+        UpdateQueueSizeStatsLocked();
     }
 
     // Execute operations outside of lock to avoid blocking queue
@@ -157,41 +161,65 @@ void PlayerbotWorldThreadProcessor::ProcessBatch()
 
 void PlayerbotWorldThreadProcessor::CheckQueueHealth()
 {
-    uint32 queueSize = GetQueueSize();
+    QueueSizes const sizes = GetQueueSizes();
     uint32 threshold = (m_maxQueueSize * m_queueWarningThreshold) / 100;
 
-    if (queueSize >= threshold)
+    // the must-happen queue has no cap, so the best-effort cap's threshold is its backlog warning too
+    if (sizes.bestEffort >= threshold || sizes.mustHappen >= threshold)
     {
         LOG_WARN("playerbots",
-                 "PlayerbotWorldThreadProcessor queue is {}% full ({}/{}). "
+                 "PlayerbotWorldThreadProcessor backlog: best-effort {}% full ({}/{}), must-happen {} (uncapped). "
                  "Consider increasing update frequency or batch size.",
-                 (queueSize * 100) / m_maxQueueSize, queueSize, m_maxQueueSize);
+                 (sizes.bestEffort * 100) / m_maxQueueSize, sizes.bestEffort, m_maxQueueSize, sizes.mustHappen);
     }
+}
+
+PlayerbotWorldThreadProcessor::QueueSizes PlayerbotWorldThreadProcessor::GetQueueSizesLocked() const
+{
+    QueueSizes sizes;
+    sizes.mustHappen = static_cast<uint32>(m_mustHappenQueue.size());
+    sizes.bestEffort = static_cast<uint32>(m_operationQueue.size());
+    return sizes;
+}
+
+void PlayerbotWorldThreadProcessor::UpdateQueueSizeStatsLocked()
+{
+    QueueSizes const sizes = GetQueueSizesLocked();
+
+    std::lock_guard<std::mutex> statsLock(m_statsMutex);
+    m_stats.currentMustHappenQueueSize = sizes.mustHappen;
+    m_stats.currentBestEffortQueueSize = sizes.bestEffort;
+    m_stats.currentQueueSize = sizes.Total();
+    m_stats.maxQueueSize = std::max(m_stats.maxQueueSize, m_stats.currentQueueSize);
 }
 
 uint32 PlayerbotWorldThreadProcessor::GetQueueSize() const
 {
+    return GetQueueSizes().Total();
+}
+
+PlayerbotWorldThreadProcessor::QueueSizes PlayerbotWorldThreadProcessor::GetQueueSizes() const
+{
     std::lock_guard<std::mutex> lock(m_queueMutex);
-    return static_cast<uint32>(m_operationQueue.size());
+    return GetQueueSizesLocked();
 }
 
 void PlayerbotWorldThreadProcessor::ClearQueue()
 {
     std::lock_guard<std::mutex> lock(m_queueMutex);
 
-    uint32 cleared = static_cast<uint32>(m_operationQueue.size());
-    if (cleared > 0)
-        LOG_INFO("playerbots", "Clearing {} queued operations", cleared);
+    QueueSizes const sizes = GetQueueSizesLocked();
+    if (sizes.Total() > 0)
+        LOG_INFO("playerbots", "Clearing {} queued operations ({} must-happen, {} best-effort)", sizes.Total(),
+                 sizes.mustHappen, sizes.bestEffort);
 
-    // Clear the queue
+    while (!m_mustHappenQueue.empty())
+        m_mustHappenQueue.pop();
+
     while (!m_operationQueue.empty())
-    {
         m_operationQueue.pop();
-    }
 
-    // Reset queue size stat
-    std::lock_guard<std::mutex> statsLock(m_statsMutex);
-    m_stats.currentQueueSize = 0;
+    UpdateQueueSizeStatsLocked();
 }
 
 PlayerbotWorldThreadProcessor::Statistics PlayerbotWorldThreadProcessor::GetStatistics() const
