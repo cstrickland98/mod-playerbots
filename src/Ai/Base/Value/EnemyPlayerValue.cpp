@@ -14,10 +14,34 @@
 #include "ServerFacade.h"
 #include "Vehicle.h"
 
+namespace
+{
+// AnyUnfriendlyUnitInObjectRangeCheck after the opposing-faction and PvP tests that AcceptUnit makes anyway. In a city
+// nearly every player around the bot is on its own side, and the reaction test (forced reputation ranks) is the
+// expensive part of the scan, so most players are now dropped after two field reads.
+class OpposingPvpPlayerInRangeCheck
+{
+public:
+    OpposingPvpPlayerInRangeCheck(PlayerbotAI* botAI, Player* bot, float range)
+        : botAI(botAI), unfriendlyCheck(bot, bot, range)
+    {
+    }
+
+    bool operator()(Player* player)
+    {
+        return player->IsPvP() && botAI->IsOpposing(player) && unfriendlyCheck(player);
+    }
+
+private:
+    PlayerbotAI* botAI;
+    Acore::AnyUnfriendlyUnitInObjectRangeCheck unfriendlyCheck;
+};
+}  // namespace
+
 void NearestEnemyPlayersValue::FindUnits(std::list<Unit*>& targets)
 {
-    Acore::AnyUnfriendlyUnitInObjectRangeCheck u_check(bot, bot, range);
-    Acore::PlayerListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, targets, u_check);
+    OpposingPvpPlayerInRangeCheck u_check(botAI, bot, range);
+    Acore::PlayerListSearcher<OpposingPvpPlayerInRangeCheck> searcher(bot, targets, u_check);
     Cell::VisitObjects(bot, searcher, range);
 }
 
