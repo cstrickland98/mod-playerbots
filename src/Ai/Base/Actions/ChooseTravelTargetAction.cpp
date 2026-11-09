@@ -391,7 +391,7 @@ bool ChooseTravelTargetAction::SetGroupTarget(TravelTarget* target)
     if (group)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 if (ref->GetSource() != bot)

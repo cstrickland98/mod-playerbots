@@ -7,6 +7,7 @@
 #include "MoveToTravelTargetAction.h"
 #include "ChooseRpgTargetAction.h"
 #include "LootObjectStack.h"
+#include "ObjectAccessor.h"
 #include "Playerbots.h"
 
 bool MoveToTravelTargetAction::Execute(Event /*event*/)
@@ -20,11 +21,11 @@ bool MoveToTravelTargetAction::Execute(Event /*event*/)
     if (group && !urand(0, 1) && bot == botAI->GetGroupLeader() && !bot->IsInCombat())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            // the wait tells the master and delays the bot: walk a copy of the member list, not the locked group
+            for (ObjectGuid const& memberGuid : group->LockedMembers())
             {
-                Player* member = ref->GetSource();
-                if (member == bot)
+                Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
+                if (!member || member == bot)
                     continue;
 
                 if (!member->IsAlive())

@@ -43,7 +43,7 @@ namespace BlackwingLairHelpers
             return false;
 
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference const* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player const* p = gref->GetSource();

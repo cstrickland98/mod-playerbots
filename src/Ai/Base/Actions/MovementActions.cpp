@@ -858,7 +858,7 @@ float MovementAction::GetFollowAngle()
 
     uint32 index = 1;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             if (ref->GetSource() == master)
@@ -1376,7 +1376,7 @@ bool MovementAction::Flee(Unit* target)
             float fleeDistance = sPlayerbotAIConfig.SightDistance;
 
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
                 {
                     Player* player = gref->GetSource();
@@ -1420,7 +1420,7 @@ bool MovementAction::Flee(Unit* target)
             std::vector<Unit*> possibleTargets;
 
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
                 {
                     Player* player = gref->GetSource();
@@ -1585,7 +1585,7 @@ bool MovementAction::MoveFromGroup(float distance)
         uint32 count = 0;
 
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* player = gref->GetSource();
@@ -2301,7 +2301,7 @@ Position CombatFormationMoveAction::AverageGroupPos(float dis, bool ranged, bool
         return Position();
     }
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {
@@ -2342,7 +2342,7 @@ float CombatFormationMoveAction::AverageGroupAngle(Unit* from, bool ranged, bool
     float sumY = 0.0f;
     int cnt = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {
@@ -2396,7 +2396,7 @@ Player* CombatFormationMoveAction::NearestGroupMember(float dis)
         return result;
     }
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {
@@ -2927,7 +2927,7 @@ bool MoveAwayFromPlayerWithDebuffAction::Execute(Event /*event*/)
     std::vector<Player*> debuffedPlayers;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();

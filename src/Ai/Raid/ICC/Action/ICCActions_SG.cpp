@@ -26,7 +26,7 @@ bool SgMajorityLostMysticBuffet(Player* bot, PlayerbotAI* botAI)
     uint32 total = 0;
     uint32 without = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -205,7 +205,7 @@ bool IccSindragosaGroupPositionAction::HandleNonTankPositioning()
     // Collect all alive raid members
     std::vector<Player*> raidMembers;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -423,7 +423,7 @@ bool IccSindragosaFrostBeaconAction::TryDropTombFlares(Unit const* boss)
     std::vector<Player*> preferred;  // non-beaconed
     std::vector<Player*> fallback;   // beaconed allowed
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -558,10 +558,10 @@ bool IccSindragosaFrostBeaconAction::HandleSupportActions()
     if (group && bot->getClass() == CLASS_PALADIN)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+            // the bot casts from inside the loop: walk a copy of the member list, not the locked group
+            for (ObjectGuid const& memberGuid : group->LockedMembers())
             {
-                Player* member = itr->GetSource();
+                Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                 if (!member || !member->IsAlive() || !PlayerbotAI::IsTank(member))
                 {
                     continue;
@@ -638,7 +638,7 @@ bool IccSindragosaFrostBeaconAction::HandleBeaconedPlayer(Unit const* boss)
     // Collect and sort beaconed players by GUID for deterministic assignment
     std::vector<Player*> beaconedPlayers;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1310,7 +1310,7 @@ int IccSindragosaFrostBombAction::ResolveGroupIndex(Group* group) const
     auto& s_groupAssignments = IcecrownHelpers::IccState(instanceId).sgGroupAssignments;
     std::vector<ObjectGuid> currentGuids;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();

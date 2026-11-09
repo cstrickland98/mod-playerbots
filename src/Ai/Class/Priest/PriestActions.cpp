@@ -26,7 +26,7 @@ Unit* CastPowerWordShieldOnAlmostFullHealthBelowAction::GetTarget()
 {
     Group* group = bot->GetGroup();
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
@@ -58,7 +58,7 @@ bool CastPowerWordShieldOnAlmostFullHealthBelowAction::isUseful()
 {
     Group* group = bot->GetGroup();
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
@@ -91,7 +91,7 @@ Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
     Group* group = bot->GetGroup();
     MinValueCalculator calc(100);
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();

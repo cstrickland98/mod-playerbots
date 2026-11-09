@@ -81,7 +81,7 @@ PendingBlessing PaladinBlessingPlanner::Plan()
 
     if (Group* group = _bot->GetGroup())
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             ProcessMember(ref->GetSource(), constraints, classGroups, renewedHopePresent, recentLogin);
     }

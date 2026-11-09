@@ -45,7 +45,7 @@ bool BossFireResistanceTrigger::IsActive()
 
     // Iterate through group members to find the first alive paladin
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -99,7 +99,7 @@ bool BossFrostResistanceTrigger::IsActive()
 
     // Iterate through group members to find the first alive paladin
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -156,7 +156,7 @@ bool BossNatureResistanceTrigger::IsActive()
 
     // Iterate through group members to find the first alive hunter
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -210,7 +210,7 @@ bool BossShadowResistanceTrigger::IsActive()
 
     // Iterate through group members to find the first alive paladin
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();

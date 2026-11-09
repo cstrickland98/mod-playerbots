@@ -275,7 +275,7 @@ bool IccBpcEmpoweredVortexAction::MaintainRangedSpacing()
 
     std::vector<Player*> rangedBots;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -428,7 +428,7 @@ bool IccBpcEmpoweredVortexAction::HandleEmpoweredVortexSpread()
 
     std::vector<Player*> spreadBots;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -629,7 +629,7 @@ Unit* IccBpcKineticBombAction::FindNearestBomb()
     if (group)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();

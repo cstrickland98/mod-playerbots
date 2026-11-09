@@ -396,10 +396,10 @@ bool IccPutricideMalleableGooTrigger::IsActive()
         if (Group* buffGroup = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(buffGroup->GetLock());
-                for (GroupReference* itr = buffGroup->GetFirstMember(); itr; itr = itr->next())
+                // members get auras added: walk a copy of the member list, not the locked group
+                for (ObjectGuid const& memberGuid : buffGroup->LockedMembers())
                 {
-                    Player* member = itr->GetSource();
+                    Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                     if (!member || !member->IsAlive() || !member->IsInWorld())
                         continue;
 
@@ -441,7 +441,7 @@ bool IccPutricideAbominationTrigger::IsActive()
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
             {
                 Player* m = itr->GetSource();
@@ -785,10 +785,10 @@ bool IccSindragosaGroupPositionTrigger::IsActive()
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-                for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
+                // members get auras added: walk a copy of the member list, not the locked group
+                for (ObjectGuid const& memberGuid : group->LockedMembers())
                 {
-                    Player* member = itr->GetSource();
+                    Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                     if (!member || !member->IsAlive() || !member->IsInWorld())
                         continue;
 
@@ -840,7 +840,7 @@ bool IccSindragosaGroupPositionTrigger::IsActive()
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
                 {
                     Player* member = itr->GetSource();
@@ -882,7 +882,7 @@ bool IccSindragosaFrostBeaconTrigger::IsActive()
         return true;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); ++itr)
         {

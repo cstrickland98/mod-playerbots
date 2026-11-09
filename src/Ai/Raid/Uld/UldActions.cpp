@@ -397,7 +397,7 @@ bool FlameLeviathanEnterVehicleAction::AllMainVehiclesOnUse()
     int demolisher = 0;
     int siege = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
@@ -794,7 +794,7 @@ bool RazorscaleGroundedAction::isUseful()
         // Find the main tank
         Player* mainTank = nullptr;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -1081,7 +1081,7 @@ bool RazorscaleFuseArmorAction::isUseful()
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -2051,7 +2051,7 @@ bool ThorimPhase2PositioningAction::Execute(Event /*event*/)
 
         uint32 memberPositionNumber = 0;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
@@ -2217,7 +2217,7 @@ bool MimironRapidBurstAction::Execute(Event /*event*/)
 
     uint32 memberSpotNumber = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -2699,14 +2699,12 @@ bool YoggSaronBrainLinkAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
+    // the bot moves from inside the loop: walk a copy of the member list, not the locked group
+    for (ObjectGuid const& memberGuid : group->LockedMembers())
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-        for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
-        {
-            Player* player = gref->GetSource();
-            if (player && player->IsAlive() && player->HasAura(SPELL_BRAIN_LINK) && player->GetGUID() != bot->GetGUID())
-                return MoveNear(player, 10.0f, MovementPriority::MOVEMENT_FORCED);
-        }
+        Player* player = ObjectAccessor::FindConnectedPlayer(memberGuid);
+        if (player && player->IsAlive() && player->HasAura(SPELL_BRAIN_LINK) && player->GetGUID() != bot->GetGUID())
+            return MoveNear(player, 10.0f, MovementPriority::MOVEMENT_FORCED);
     }
 
     return false;
@@ -2732,7 +2730,7 @@ bool YoggSaronMoveToEnterPortalAction::Execute(Event /*event*/)
     }
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();

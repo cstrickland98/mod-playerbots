@@ -163,7 +163,7 @@ bool BwlVaelastraszMoveAwayAction::CalculateFleeDirection(Unit const* boss, floa
     if (Group const* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference const* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* p = gref->GetSource();

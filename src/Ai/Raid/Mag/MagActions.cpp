@@ -99,7 +99,7 @@ bool MagtheridonMisdirectChannelersToMainTankAction::Execute(Event /*event*/)
 
     std::vector<Player*> hunters;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -185,7 +185,7 @@ bool MagtheridonWarlockCcBurningAbyssalAction::Execute(Event /*event*/)
 
     std::vector<Player*> warlocks;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -591,7 +591,7 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::AssignCubeClickers(
 
         // Pass 1: ranged DPS bots, excluding Warlocks.
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref && !candidate; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -613,7 +613,7 @@ bool MagtheridonUpdateTimersAndAssignmentsAction::AssignCubeClickers(
         if (!candidate)
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* ref = group->GetFirstMember();
                      ref && !candidate; ref = ref->next())
                 {

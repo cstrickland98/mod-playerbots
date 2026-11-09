@@ -906,7 +906,7 @@ bool RandomPlayerbotMgr::IsRemovableBot(Player* bot)
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -3094,25 +3094,23 @@ void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
         if (!group)
             continue;
 
+        // bots get a new master and strategies: walk a copy of the member list, not the locked group
+        for (ObjectGuid const& memberGuid : group->LockedMembers())
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-            {
-                Player* bot = ref->GetSource();
-                if (!bot || bot == player || bot->GetGroup() != group || !GetPlayerBot(bot->GetGUID()))
-                    continue;
+            Player* bot = ObjectAccessor::FindConnectedPlayer(memberGuid);
+            if (!bot || bot == player || bot->GetGroup() != group || !GetPlayerBot(bot->GetGUID()))
+                continue;
 
-                PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-                if (!botAI || (botAI->GetMaster() && !GET_PLAYERBOT_AI(botAI->GetMaster())))
-                    continue;
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+            if (!botAI || (botAI->GetMaster() && !GET_PLAYERBOT_AI(botAI->GetMaster())))
+                continue;
 
-                if (bot->InBattleground())
-                    continue;
+            if (bot->InBattleground())
+                continue;
 
-                botAI->SetMaster(player);
-                botAI->ResetStrategies();
-                botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
-            }
+            botAI->SetMaster(player);
+            botAI->ResetStrategies();
+            botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
         }
     }
 

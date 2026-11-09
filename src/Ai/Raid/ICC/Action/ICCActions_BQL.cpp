@@ -1027,7 +1027,7 @@ bool IccBqlPactOfDarkfallenAction::Execute(Event /*event*/)
     std::vector<Player*> playersWithAura;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1177,7 +1177,7 @@ Player* IccBqlVampiricBiteAction::FindBestBiteTarget(Group* group)
     std::vector<Player*> tankCandidates;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();

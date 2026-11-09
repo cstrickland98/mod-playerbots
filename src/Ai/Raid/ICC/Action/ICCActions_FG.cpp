@@ -140,7 +140,7 @@ int32 IccFestergutGroupPositionAction::CalculatePositionIndex(Group* group)
 
     // Collect all eligible members with their GUIDs
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -438,7 +438,7 @@ bool IccFestergutAvoidMalleableGooAction::Execute(Event /*event*/)
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();

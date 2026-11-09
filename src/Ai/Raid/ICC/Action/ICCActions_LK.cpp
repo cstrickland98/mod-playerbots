@@ -108,7 +108,7 @@ static Position ComputeGroupCentroid(Player* bot)
     int count = 0;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1378,7 +1378,7 @@ bool IccLichKingWinterAction::HandleMainTankAddManagement(Unit*, Position const*
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
             {
                 Player* member = itr->GetSource();
@@ -1822,10 +1822,10 @@ bool IccLichKingAddsAction::Execute(Event /*event*/)
         if (buffGroup)
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(buffGroup->GetLock());
-                for (GroupReference* itr = buffGroup->GetFirstMember(); itr; itr = itr->next())
+                // members get auras added: walk a copy of the member list, not the locked group
+                for (ObjectGuid const& memberGuid : buffGroup->LockedMembers())
                 {
-                    Player* member = itr->GetSource();
+                    Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                     if (!member || !member->IsAlive() || !member->IsInWorld())
                         continue;
 
@@ -2059,7 +2059,7 @@ bool IccLichKingAddsAction::HandleTeleportationFixes(Difficulty diff, Unit* tere
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
                 {
                     Player* member = itr->GetSource();
@@ -2106,7 +2106,7 @@ bool IccLichKingAddsAction::HandleTeleportationFixes(Difficulty diff, Unit* tere
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
                 {
                     Player* member = itr->GetSource();
@@ -2519,7 +2519,7 @@ bool IccLichKingAddsAction::HandleRagingSpiritFlanking(Unit* boss, bool hasPlagu
             {
                 ObjectGuid bestGuid;
                 {
-                    std::lock_guard<std::recursive_mutex> groupGuard(hunterGroup->GetLock());
+                    std::lock_guard<Group::LockType> groupGuard(hunterGroup->GetLock());
                     for (GroupReference* ref = hunterGroup->GetFirstMember(); ref; ref = ref->next())
                     {
                         Player* member = ref->GetSource();
@@ -3214,7 +3214,7 @@ bool IccLichKingAddsAction::HandleMainTankTargeting(Unit* boss, Difficulty diff)
             if (Group* group = bot->GetGroup())
             {
                 {
-                    std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                    std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                     for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
                     {
                         Player* member = itr->GetSource();
@@ -3825,7 +3825,7 @@ bool IccLichKingAddsAction::HandleValkyrAssignment(std::vector<Unit*> const& gra
     // Build sorted list of non-main-tank members for deterministic assignment
     std::vector<Player*> assistMembers;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -4148,7 +4148,7 @@ bool IccLichKingAddsAction::HandleVileSpiritMechanics()
         {
             ObjectGuid bestGuid;
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(hunterGroup->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(hunterGroup->GetLock());
                 for (GroupReference* ref = hunterGroup->GetFirstMember(); ref; ref = ref->next())
                 {
                     Player* member = ref->GetSource();

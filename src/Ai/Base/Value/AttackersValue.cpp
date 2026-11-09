@@ -70,7 +70,7 @@ GuidVector AttackersValue::Calculate()
 void AttackersValue::AddAttackersOf(Group* group, std::unordered_set<Unit*>& targets)
 {
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {

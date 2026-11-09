@@ -61,7 +61,7 @@ bool HighWarlordNajentusPlayerIsImpaledTrigger::IsActive()
     Player* impaledPlayer = nullptr;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -83,7 +83,7 @@ bool HighWarlordNajentusPlayerIsImpaledTrigger::IsActive()
     if (impaledPlayer)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -320,7 +320,7 @@ bool GurtoggBloodboilBotHasFelRageTrigger::IsActive()
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -798,7 +798,7 @@ bool IllidanStormrageMaievPlacedShadowTrapTrigger::IsActive()
     float closestDist = std::numeric_limits<float>::max();
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();

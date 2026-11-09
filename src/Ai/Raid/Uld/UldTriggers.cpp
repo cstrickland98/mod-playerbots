@@ -256,7 +256,7 @@ bool RazorscaleFuseArmorTrigger::IsActive()
 
     // Iterate through group members to find the main tank with Fuse Armor
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -708,7 +708,7 @@ bool FreyaMarkDpsTargetTrigger::IsActive()
 
         // Check that detonate lasher dont kill raid members
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
@@ -838,7 +838,7 @@ bool ThorimMarkDpsTargetTrigger::IsActive()
     {
         Player* mainTank = nullptr;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
@@ -914,7 +914,7 @@ bool ThorimGauntletPositioningTrigger::IsActive()
     }
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -1037,7 +1037,7 @@ bool ThorimArenaPositioningTrigger::IsActive()
     }
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -1135,7 +1135,7 @@ bool ThorimPhase2PositioningTrigger::IsActive()
 
     uint32 memberPositionNumber = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -1293,7 +1293,7 @@ bool MimironRapidBurstTrigger::IsActive()
     uint32 memberSpotNumber = 0;
     Position memberPosition;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -1956,7 +1956,7 @@ bool YoggSaronMoveToEnterPortalTrigger::IsActive()
         brainRoomTeamCount--;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();

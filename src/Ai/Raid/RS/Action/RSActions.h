@@ -258,7 +258,7 @@ inline bool RsHalionInThrottledHalf(Player* bot)
     uint32 total = 0;
     uint32 rank = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -303,7 +303,7 @@ inline bool RsHalionP3TwilightAssigned(Player* bot)
 
     std::vector<ObjectGuid> melee, ranged, heals;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -627,7 +627,7 @@ inline bool RsHalionCombustionNotClear(Player* bot)
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -714,7 +714,7 @@ inline bool RsHalionConsumptionNotClear(PlayerbotAI* botAI)
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -738,7 +738,7 @@ inline Player* RsHalionConsumptionHealTarget(PlayerbotAI* botAI)
 
     Player* worst = nullptr;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -840,7 +840,7 @@ inline Player* RsHalionPickTank(Group* group, Filter const& filter)
     Player* assist = nullptr;
     Player* anyTank = nullptr;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -923,7 +923,7 @@ inline Player* RsHalionLiveMainTank(PlayerbotAI* botAI)
     }
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -946,7 +946,7 @@ inline Player* RsHalionBossTankUncached(PlayerbotAI* botAI)
 
     Player* anyTank = nullptr;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();

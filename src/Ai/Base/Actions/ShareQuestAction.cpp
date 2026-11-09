@@ -6,6 +6,7 @@
 
 #include "ShareQuestAction.h"
 #include "Event.h"
+#include "ObjectAccessor.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 
@@ -57,10 +58,10 @@ bool AutoShareQuestAction::Execute(Event /*event*/)
         bool partyNeedsQuest = false;
 
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(bot->GetGroup()->GetLock());
-            for (GroupReference* itr = bot->GetGroup()->GetFirstMember(); itr != nullptr; itr = itr->next())
+            // members are handed a quest packet: walk a copy of the member list, not the locked group
+            for (ObjectGuid const& memberGuid : bot->GetGroup()->LockedMembers())
             {
-                Player* player = itr->GetSource();
+                Player* player = ObjectAccessor::FindConnectedPlayer(memberGuid);
 
                 if (!player || player == bot || !player->IsInWorld() || !botAI->IsSafe(player)) // skip self
                     continue;

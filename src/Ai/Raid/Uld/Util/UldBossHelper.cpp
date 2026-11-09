@@ -167,7 +167,7 @@ bool RazorscaleBossHelper::AreRolesAssigned() const
 
     // Retrieve the group member slot list (GUID + flags + other info)
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& slots = group->GetMemberSlots();
         for (auto const& slot : slots)
         {
@@ -217,7 +217,7 @@ void RazorscaleBossHelper::AssignRolesBasedOnHealth()
     // Gather all tank-capable players (bots + real players), excluding those with too many Fuse Armor stacks
     std::vector<Player*> tankCandidates;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -250,14 +250,12 @@ void RazorscaleBossHelper::AssignRolesBasedOnHealth()
         return;
 
     // Unflag everyone from main tank
+    // the flag change sends the group list to every member: walk a copy of the member list, not the locked group
+    for (ObjectGuid const& memberGuid : group->LockedMembers())
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            Player* member = ref->GetSource();
-            if (member && PlayerbotAI::IsMainTank(member))
-                group->SetGroupMemberFlag(member->GetGUID(), false, MEMBER_FLAG_MAINTANK);
-        }
+        Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
+        if (member && PlayerbotAI::IsMainTank(member))
+            group->SetGroupMemberFlag(member->GetGUID(), false, MEMBER_FLAG_MAINTANK);
     }
 
     // Assign the single main tank

@@ -876,7 +876,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
         if (group)
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                 {
                     if (ref->GetSource() == master)
@@ -1210,7 +1210,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                 {
                     if (ref->GetSource() == master)
@@ -2210,7 +2210,7 @@ bool PlayerbotAI::IsAssistHealOfIndex(Player* player, uint8 index, bool indexLiv
     bool playerFound = false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2266,7 +2266,7 @@ bool PlayerbotAI::IsAssistRangedDpsOfIndex(Player* player, uint8 index, bool ind
     bool playerFound = false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2330,7 +2330,7 @@ int32 PlayerbotAI::GetAssistTankIndex(Player* player)
 
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2363,7 +2363,7 @@ int32 PlayerbotAI::GetGroupSlotIndex(Player* player)
     }
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2396,7 +2396,7 @@ int32 PlayerbotAI::GetRangedIndex(Player* player)
     }
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2432,7 +2432,7 @@ int32 PlayerbotAI::GetClassIndex(Player* player, uint8 cls)
     }
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2467,7 +2467,7 @@ int32 PlayerbotAI::GetRangedDpsIndex(Player* player)
     }
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2503,7 +2503,7 @@ int32 PlayerbotAI::GetMeleeIndex(Player* player)
     }
     int counter = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2666,7 +2666,7 @@ ObjectGuid PlayerbotAI::GetMainTankGuid(Group* group)
         return ObjectGuid::Empty;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& slots = group->GetMemberSlots();
         for (Group::member_citerator itr = slots.begin(); itr != slots.end(); ++itr)
         {
@@ -2676,7 +2676,7 @@ ObjectGuid PlayerbotAI::GetMainTankGuid(Group* group)
     }
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2704,7 +2704,7 @@ bool PlayerbotAI::IsExplicitMainTank(Player* player)
     if (!group)
         return false;
 
-    std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+    std::lock_guard<Group::LockType> groupGuard(group->GetLock());
     for (Group::member_citerator itr = group->GetMemberSlots().begin(); itr != group->GetMemberSlots().end(); ++itr)
     {
         if (itr->flags & MEMBER_FLAG_MAINTANK)
@@ -2737,7 +2737,7 @@ bool PlayerbotAI::IsBotMainTank(Player* player)
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -2767,7 +2767,7 @@ uint32 PlayerbotAI::GetGroupTankNum(Player* player)
 
     uint32 result = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2821,7 +2821,7 @@ bool PlayerbotAI::IsAssistTankOfIndex(Player* player, uint8 index, bool indexLiv
     bool playerFound = false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -3052,7 +3052,7 @@ std::vector<Player*> PlayerbotAI::GetRealPlayersInGroup()
         return members;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -3082,7 +3082,7 @@ std::vector<Player*> PlayerbotAI::GetAllPlayersInGroup()
         return members;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -4761,7 +4761,7 @@ Player* PlayerbotAI::FindNewMaster()
 
     // Find the real player in group
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
@@ -5019,7 +5019,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
     if (group)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
@@ -6399,7 +6399,7 @@ int32 PlayerbotAI::GetNearGroupMemberCount(float dis)
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();

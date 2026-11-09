@@ -36,7 +36,7 @@ bool IccRotfaceTankPositionAction::Execute(Event /*event*/)
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
                 {
                     Player* member = itr->GetSource();
@@ -203,7 +203,7 @@ Unit* IccRotfaceTankPositionAction::FindAssignedBigOoze(Unit* /*boss*/, std::vec
 
         bool isAssignedToOther = false;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();
@@ -415,7 +415,7 @@ bool IccRotfaceGroupPositionAction::HandleOozeTargeting()
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();
@@ -443,7 +443,7 @@ bool IccRotfaceGroupPositionAction::HandleOozeTargeting()
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();
@@ -647,7 +647,7 @@ bool IccRotfaceGroupPositionAction::PositionHeroicGrid(Unit* boss)
     std::vector<ObjectGuid> rangedGuids;
     std::vector<ObjectGuid> healerGuids;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -749,10 +749,11 @@ bool IccRotfaceGroupPositionAction::PositionHeroicGrid(Unit* boss)
     if (Group* grp = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(grp->GetLock());
-            for (GroupReference* itr = grp->GetFirstMember(); itr != nullptr; itr = itr->next())
+            // the bot buffs itself and moves from inside the loop: walk a copy of the member list, not the locked
+            // group
+            for (ObjectGuid const& memberGuid : grp->LockedMembers())
             {
-                Player* member = itr->GetSource();
+                Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                 if (!member || !member->IsAlive() || member == bot)
                     continue;
                 if (PlayerbotAI::IsMainTank(member))

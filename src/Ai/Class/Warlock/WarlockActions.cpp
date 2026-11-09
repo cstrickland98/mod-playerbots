@@ -316,7 +316,7 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
     if (group)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
@@ -344,7 +344,7 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
         if (!chosenTank)
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
                 {
                     Player* member = gref->GetSource();
@@ -391,7 +391,7 @@ bool UseSoulstoneHealerAction::Execute(Event /*event*/)
     if (group)
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();

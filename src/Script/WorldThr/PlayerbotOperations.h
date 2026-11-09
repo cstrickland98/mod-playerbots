@@ -703,7 +703,7 @@ public:
         if (!group)
             return false;
 
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
 
         // the action can queue the same vote again before this runs, and a second count would be added to the totals
         bool pending = false;

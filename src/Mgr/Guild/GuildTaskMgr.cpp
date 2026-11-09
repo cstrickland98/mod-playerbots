@@ -1034,14 +1034,7 @@ void GuildTaskMgr::CheckKillTask(Player* player, Unit* victim)
 
     std::vector<ObjectGuid> memberGuids;
     if (Group* group = player->GetGroup())
-    {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-        for (GroupReference* gr = group->GetFirstMember(); gr; gr = gr->next())
-        {
-            if (Player* member = gr->GetSource())
-                memberGuids.push_back(member->GetGUID());
-        }
-    }
+        memberGuids = group->LockedMembers();
     else
         memberGuids.push_back(player->GetGUID());
 
@@ -1057,14 +1050,12 @@ void GuildTaskMgr::SendCompletionMessage(Player* player, std::string const verb)
 
     if (Group* group = player->GetGroup())
     {
+        // members are sent a message: walk a copy of the member list, not the locked group
+        for (ObjectGuid const& memberGuid : group->LockedMembers())
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* gr = group->GetFirstMember(); gr; gr = gr->next())
-            {
-                Player* member = gr->GetSource();
-                if (member != player)
-                    ChatHandler(member->GetSession()).PSendSysMessage(out.str().c_str());
-            }
+            Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
+            if (member && member != player)
+                ChatHandler(member->GetSession()).PSendSysMessage(out.str().c_str());
         }
     }
     else

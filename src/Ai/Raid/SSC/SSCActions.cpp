@@ -1054,7 +1054,7 @@ bool FathomLordKarathressMisdirectToTanksAction::Execute(Event /*event*/)
 
     std::vector<Player*> hunters;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -1539,7 +1539,7 @@ bool LadyVashjAssignStationSlotsAction::Execute(Event /*event*/)
     std::vector<Player*> rangedSpares;
     std::vector<Player*> healerSpares;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -2146,7 +2146,7 @@ bool LadyVashjLootTaintedCoreAction::Execute(Event /*event*/)
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();

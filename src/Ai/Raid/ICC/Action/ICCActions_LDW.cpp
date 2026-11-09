@@ -144,10 +144,10 @@ bool IccAddsLadyDeathwhisperAction::Execute(Event /*event*/)
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            // members get auras added and removed: walk a copy of the member list, not the locked group
+            for (ObjectGuid const& memberGuid : group->LockedMembers())
             {
-                Player* member = ref->GetSource();
+                Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                 if (!member || !member->IsAlive() || member == bot)
                     continue;
 
@@ -231,7 +231,7 @@ bool IccAddsLadyDeathwhisperAction::Execute(Event /*event*/)
                 if (Group* group = bot->GetGroup())
                 {
                     {
-                        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                         {
                             Player* member = ref->GetSource();
@@ -610,7 +610,7 @@ bool IccAddsLadyDeathwhisperAction::IsAssistTankAlive()
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();

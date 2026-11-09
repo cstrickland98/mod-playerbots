@@ -317,17 +317,7 @@ public:
             return true;
 
         // only the member list is read under the group lock; bot commands run without it held
-        std::vector<ObjectGuid> memberGuids;
-        {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-            for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
-            {
-                if (Player* const member = itr->GetSource())
-                    memberGuids.push_back(member->GetGUID());
-            }
-        }
-
-        for (ObjectGuid const& memberGuid : memberGuids)
+        for (ObjectGuid const& memberGuid : group->LockedMembers())
         {
             Player* const member = ObjectAccessor::FindConnectedPlayer(memberGuid);
 
@@ -408,7 +398,7 @@ public:
         if (Group* group = player->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
                 {
                     Player* member = gref->GetSource();

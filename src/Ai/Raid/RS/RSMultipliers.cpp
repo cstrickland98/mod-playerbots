@@ -69,7 +69,7 @@ float RsBaltharusBrandSafeMultiplier::GetValue(Action* action)
         return 0.0f;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* member = itr->GetSource();

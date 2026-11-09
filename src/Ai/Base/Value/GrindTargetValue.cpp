@@ -123,7 +123,7 @@ Unit* GrindTargetValue::FindTargetForGrinding(uint32 assistCount, GuidVector con
         if (group)
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
                 for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
                 {
@@ -214,7 +214,7 @@ uint32 GrindTargetValue::GetTargetingPlayerCount(Unit* unit)
 
     uint32 count = 0;
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {

@@ -198,7 +198,7 @@ bool IccDbsTankPositionAction::PositionInRangedFormation()
     std::vector<int> reservedSlots;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -269,7 +269,7 @@ bool IccDbsTankPositionAction::PositionInRangedFormation()
         float anchorDist = 0.0f;
         uint64 anchorGuidRaw = 0;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 Player* member = itr->GetSource();

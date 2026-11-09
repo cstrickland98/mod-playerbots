@@ -352,7 +352,7 @@ bool IccGunshipRocketJumpAction::Execute(Event /*event*/)
         if (Group* group = bot->GetGroup())
         {
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                 for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
                 {
                     Player* member = ref->GetSource();
@@ -688,10 +688,10 @@ bool IccGunshipRocketJumpAction::Execute(Event /*event*/)
             if (Group* group = bot->GetGroup())
             {
                 {
-                    std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-                    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                    // the bot attacks from inside the loop: walk a copy of the member list, not the locked group
+                    for (ObjectGuid const& memberGuid : group->LockedMembers())
                     {
-                        Player* member = ref->GetSource();
+                        Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid);
                         if (!member || !member->IsAlive())
                             continue;
                         if (!PlayerbotAI::IsAssistTank(member))
@@ -793,7 +793,7 @@ bool IccGunshipRocketJumpAction::IsMainTankOnEnemyShip(GunshipSide side) const
     uint32 const captainEntry = (side == GunshipSide::ALLY) ? NPC_HIGH_OVERLORD_SAURFANG : NPC_MURADIN_BRONZEBEARD;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
@@ -818,7 +818,7 @@ bool IccGunshipRocketJumpAction::AnyNonTankAwayFromFriendly(GunshipSide side) co
     float const threshold = (side == GunshipSide::ALLY) ? 40.0f : 45.0f;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();

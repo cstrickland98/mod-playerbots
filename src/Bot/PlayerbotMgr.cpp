@@ -533,7 +533,7 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
     {
         bool groupValid = false;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             Group::MemberSlotList const& slots = group->GetMemberSlots();
             for (Group::MemberSlotList::const_iterator i = slots.begin(); i != slots.end(); ++i)
             {
@@ -1301,7 +1301,7 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
 
         Group::MemberSlotList slots;
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             slots = group->GetMemberSlots();
         }
 
@@ -1498,7 +1498,7 @@ std::string const PlayerbotHolder::ListBots(Player* master)
     if (Group* group = master->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             Group::MemberSlotList const& groupSlot = group->GetMemberSlots();
             for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
             {

@@ -171,7 +171,7 @@ Unit* EnemyPlayerValue::Calculate()
     if (Group* pGroup = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(pGroup->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(pGroup->GetLock());
             for (GroupReference* itr = pGroup->GetFirstMember(); itr != nullptr; itr = itr->next())
             {
                 if (Unit* pMember = itr->GetSource())

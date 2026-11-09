@@ -14,6 +14,7 @@
 #include "ItemUsageValue.h"
 #include "LootObjectStack.h"
 #include "LootStrategyValue.h"
+#include "ObjectAccessor.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotSpellRepository.h"
 #include "Playerbots.h"
@@ -491,10 +492,11 @@ bool StoreLootAction::Execute(Event event)
 
             if (Group* group = bot->GetGroup())
             {
-                std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
-                for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-                    if (ref->GetSource() != bot)
-                        GuildTaskMgr::instance().CheckItemTask(itemid, itemcount, ref->GetSource(), bot);
+                // the task check runs manager code: walk a copy of the member list, not the locked group
+                for (ObjectGuid const& memberGuid : group->LockedMembers())
+                    if (Player* member = ObjectAccessor::FindConnectedPlayer(memberGuid))
+                        if (member != bot)
+                            GuildTaskMgr::instance().CheckItemTask(itemid, itemcount, member, bot);
             }
         }
 

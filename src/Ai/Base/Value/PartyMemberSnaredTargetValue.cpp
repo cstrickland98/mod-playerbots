@@ -43,7 +43,7 @@ Unit* PartyMemberSnaredTargetValue::Calculate()
     float closestDistanceSq = std::numeric_limits<float>::max();
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();

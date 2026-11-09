@@ -54,7 +54,7 @@ bool CastSunderArmorAction::isUseful()
     if (!PlayerbotAI::IsTank(bot, false))
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
             {
                 Player* member = ref->GetSource();
@@ -85,7 +85,7 @@ Unit* CastVigilanceAction::GetTarget()
     uint32 highestGearScore = 0;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();

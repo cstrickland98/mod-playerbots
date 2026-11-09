@@ -52,7 +52,7 @@ bool IccPutricideMutatedPlagueAction::Execute(Event /*event*/)
     if (Group* group = bot->GetGroup())
     {
         {
-            std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+            std::lock_guard<Group::LockType> groupGuard(group->GetLock());
             for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
             {
                 Player* member = itr->GetSource();
@@ -574,7 +574,7 @@ bool IccPutricideVolatileOozeAction::Execute(Event /*event*/)
             else if (Group* group = bot->GetGroup())
             {
                 {
-                    std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+                    std::lock_guard<Group::LockType> groupGuard(group->GetLock());
                     for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
                     {
                         Player* member = itr->GetSource();
@@ -638,7 +638,7 @@ Unit* IccPutricideVolatileOozeAction::FindAuraTarget()
         return nullptr;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1102,7 +1102,7 @@ bool IccPutricideGasCloudAction::HandleGroupAuraSituation(Unit* gasCloud)
 bool IccPutricideGasCloudAction::GroupHasGaseousBloat(Group* group)
 {
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1323,7 +1323,7 @@ bool IccPutricideAvoidMalleableGooAction::HandleUnboundPlague(Unit* boss)
     Unit* closestPlayer = nullptr;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* member = itr->GetSource();
@@ -1467,7 +1467,7 @@ bool IccPutricideAbominationAction::IsSomeoneAlreadyPiloting()
         return false;
 
     {
-        std::lock_guard<std::recursive_mutex> groupGuard(group->GetLock());
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
         {
             Player* m = itr->GetSource();
