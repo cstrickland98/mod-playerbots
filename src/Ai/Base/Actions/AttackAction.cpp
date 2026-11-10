@@ -77,7 +77,7 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
 
     // Attacking links the target both ways (attacker list, combat, threat). A target in a grid that another thread
     // of the map is updating now (parallel map update) is not attacked; the action fails and is retried.
-    if (!PlayerbotAI::CanWriteNow(target))
+    if (!PlayerbotAI::CanChange(target))
         return false;
 
     if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == FLIGHT_MOTION_TYPE ||

@@ -748,12 +748,15 @@ void PlayerbotAI::HandleDeferredInput()
         post(this);
 }
 
-bool PlayerbotAI::CanReadContainers(WorldObject const* object) { return MapThreading::CanReadContainers(object); }
+bool PlayerbotAI::CanReadContainers(WorldObject const* object)
+{
+    return Acore::MapThreading::CanReadContainers(object);
+}
 
-bool PlayerbotAI::CanWriteNow(WorldObject const* object)
+bool PlayerbotAI::CanChange(WorldObject const* object)
 {
     Map* map = object ? object->FindMap() : nullptr;
-    return !map || map->CanWriteNow(object);
+    return !map || Acore::MapThreading::CanChange(object);
 }
 
 PlayerbotAI* PlayerbotAI::FindBotAI(Player* player)
@@ -777,7 +780,7 @@ bool PlayerbotAI::PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotA
 bool PlayerbotAI::CanRunSerialNow() const
 {
     Map* map = bot ? bot->FindMap() : nullptr;
-    return !map || !map->IsParallelPhase();
+    return !map || !map->InColourPass();
 }
 
 void PlayerbotAI::QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)> fn)
@@ -809,7 +812,7 @@ void PlayerbotAI::PublishView()
 {
     // Read only by code running in a colour pass, maybe of another map: without them every reader reads the bot
     // itself (CanReadContainers)
-    if (!MapThreading::ColourPassesConfigured())
+    if (!Acore::MapThreading::ColourPassesConfigured())
         return;
 
     uint32 strategyChanges = 0;
@@ -1333,7 +1336,7 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
     // Whispers and party chat from other bots arrive on the speaker's thread
-    if (bot && fromPlayer && !CanWriteNow(bot))
+    if (bot && fromPlayer && !CanChange(bot))
     {
         std::lock_guard<std::mutex> lock(deferredInputLock);
         deferredCommands.push_back({type, text, fromPlayer->GetGUID()});
@@ -1519,7 +1522,7 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
         return;
 
     // Sent from a grid task that does not own the bot: the opcodes below write the bot and its AI state
-    if (!CanWriteNow(bot))
+    if (!CanChange(bot))
     {
         std::lock_guard<std::mutex> lock(deferredInputLock);
         deferredBotPackets.push_back(packet);
@@ -4087,7 +4090,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         return false;
 
     // a target in another task's area (far or stale group target) cannot be written this tick: no cast
-    if (!CanWriteNow(target))
+    if (!CanChange(target))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
@@ -4647,7 +4650,7 @@ bool PlayerbotAI::CastVehicleSpell(uint32 spellId, Unit* target)
     if (!IsValidUnit(spellTarget))
         return false;
 
-    MT_ASSERT_WRITABLE(spellTarget);
+    ACORE_ASSERT_OWNED(spellTarget);
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
     if (!spellInfo)
@@ -5270,7 +5273,7 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
                 {
                     // asking may recompute the leader's answer; a leader another thread may be updating gives the
                     // answer of its bot view instead
-                    bool const leaderActive = CanWriteNow(member)
+                    bool const leaderActive = CanChange(member)
                         ? memberBotAI->AllowActivity(PARTY_ACTIVITY)
                         : memberBotAI->GetPublishedView().AllowsActivity(PARTY_ACTIVITY);
                     if (!leaderActive)
@@ -7351,7 +7354,7 @@ void PlayerbotAI::PetFollow()
     Pet* pet = bot->GetPet();
     if (!pet)
         return;
-    MT_ASSERT_WRITABLE(pet);
+    ACORE_ASSERT_OWNED(pet);
     pet->AttackStop();
     pet->CastStop();
     pet->ClearInPetCombat();

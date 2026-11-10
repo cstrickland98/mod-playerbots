@@ -68,7 +68,7 @@ public:
             group = new Group;
             if (!group->Create(bot))
             {
-                MapThreading::DeferDelete(group);
+                Acore::MapThreading::DeferDelete(group);
                 LOG_ERROR("playerbots", "GroupInviteOperation: Failed to create group for bot {}", bot->GetName());
                 return false;
             }
@@ -381,7 +381,7 @@ public:
         Group* group = new Group();
         if (!group->Create(leader))
         {
-            MapThreading::DeferDelete(group);
+            Acore::MapThreading::DeferDelete(group);
             LOG_INFO("playerbots", "Team #{} <{}>: Can't create group for arena queue", team->GetId(),
                      team->GetName());
             return false;

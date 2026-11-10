@@ -428,14 +428,15 @@ public:
     void QueueChatResponse(const ChatQueuedReply reply);
     void HandleBotOutgoingPacket(WorldPacket const& packet);
     // Whether the calling thread may read the object's containers (auras, current spell, motion master) and another
-    // bot's AI: MapThreading::CanReadContainers. Always true with one thread per map. Anything else of a far object is
-    // read through its published fields (GetPublished*), and of a far bot through its view (GetPublishedView).
+    // bot's AI: Acore::MapThreading::CanReadContainers. Always true with one thread per map. Anything else of a far
+    // object is read through its published fields (GetPublished*), and of a far bot through its view
+    // (GetPublishedView).
     static bool CanReadContainers(WorldObject const* object);
     // Whether the calling thread may change the object now: false while the object is in a grid that another thread
     // of its map may be updating. Always true with one thread per map.
-    static bool CanWriteNow(WorldObject const* object);
+    static bool CanChange(WorldObject const* object);
 
-    // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanWriteNow; always with
+    // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanChange; always with
     // one thread per map), otherwise at the start of the bot's next update, on the thread that updates it. For writes
     // to another bot's AI (its values, strategies, commands, packets). fn captures values and GUIDs, never object
     // pointers. False when the player is not a bot (fn does not run).
@@ -446,7 +447,7 @@ public:
         if (!targetAI)
             return false;
 
-        if (CanWriteNow(target))
+        if (CanChange(target))
             fn(targetAI);
         else
             targetAI->QueuePost(std::function<void(PlayerbotAI*)>(std::forward<Fn>(fn)));
@@ -748,7 +749,7 @@ private:
     bool CanRunSerialNow() const;
     void QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)> fn);
     // Fills and publishes the bot view at the end of each update, only when colour passes are configured
-    // (MapThreading::ColourPassesConfigured)
+    // (Acore::MapThreading::ColourPassesConfigured)
     void PublishView();
     void HandleCommand(uint32 type, std::string const& text, Player& fromPlayer, const uint32 lang = LANG_UNIVERSAL);
     inline bool IsValidUnit(Unit const* unit) const

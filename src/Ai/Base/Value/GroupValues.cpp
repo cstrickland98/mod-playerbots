@@ -80,7 +80,7 @@ uint32 GroupBoolCountValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanChange(player))
             continue;
 
         if (PAI_VALUE2(bool, "and", getQualifier()))
@@ -102,7 +102,7 @@ bool GroupBoolANDValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanChange(player))
             continue;
 
         if (!PAI_VALUE2(bool, "and", getQualifier()))
@@ -124,7 +124,7 @@ bool GroupBoolORValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanChange(player))
             continue;
 
         if (PAI_VALUE2(bool, "and", getQualifier()))

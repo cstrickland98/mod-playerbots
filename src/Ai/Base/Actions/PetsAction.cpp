@@ -205,8 +205,8 @@ bool PetsAction::Execute(Event event)
                 continue;
 
             petCreature->ClearUnitState(UNIT_STATE_FOLLOW);
-            MT_ASSERT_WRITABLE(petCreature);
-            MT_ASSERT_WRITABLE(targetUnit);
+            ACORE_ASSERT_OWNED(petCreature);
+            ACORE_ASSERT_OWNED(targetUnit);
             // Only command attack if not already attacking the target, or if not currently under command attack.
             if (petCreature->GetVictim() != targetUnit ||
                 (petCreature->GetVictim() == targetUnit && !charmInfo->IsCommandAttack()))
@@ -428,7 +428,7 @@ bool PetAttackAction::Execute(Event /*event*/)
     // pet's stance to "passive" every time the attack action was executed.
     // pet->SetReactState(REACT_PASSIVE);
 
-    MT_ASSERT_WRITABLE(pet);
+    ACORE_ASSERT_OWNED(pet);
     pet->ClearUnitState(UNIT_STATE_FOLLOW);
     pet->AttackStop();
     pet->SetTarget(target->GetGUID());

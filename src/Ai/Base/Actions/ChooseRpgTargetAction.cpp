@@ -34,7 +34,7 @@ bool ChooseRpgTargetAction::HasSameTarget(ObjectGuid guid, uint32 max, GuidVecto
             continue;
 
         // Asking may recompute the bot's activity: a bot another thread may be updating answers from its bot view
-        bool const active = PlayerbotAI::CanWriteNow(player)
+        bool const active = PlayerbotAI::CanChange(player)
             ? botAI->AllowActivity(GRIND_ACTIVITY)
             : botAI->GetPublishedView().AllowsActivity(GRIND_ACTIVITY);
         if (!active)

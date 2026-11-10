@@ -224,7 +224,7 @@ void PlayerbotHolder::UpdatePendingLogins()
 
         // Safe here: the processor has returned, nothing of the session is on the stack
         session->LogoutPlayer(true);
-        MapThreading::DeferDelete(session);
+        Acore::MapThreading::DeferDelete(session);
         botLoading.erase(itr);
     }
 }
@@ -234,7 +234,7 @@ void PlayerbotHolder::ClearPendingLogins()
     for (auto const& [guid, pending] : botLoading)
     {
         pending.session->LogoutPlayer(true);
-        MapThreading::DeferDelete(pending.session);
+        Acore::MapThreading::DeferDelete(pending.session);
     }
     botLoading.clear();
 }
@@ -448,7 +448,7 @@ void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
             botAI->TellMaster(message);
             RemoveFromPlayerbotsMap(guid);              // deletes bot player ptr inside this WorldSession PlayerBotMap
             botWorldSessionPtr->LogoutPlayer(true);     // this will delete the bot Player object and PlayerbotAI object
-            MapThreading::DeferDelete(botWorldSessionPtr); // finally delete the bot's WorldSession
+            Acore::MapThreading::DeferDelete(botWorldSessionPtr); // finally delete the bot's WorldSession
         }
     }
 }

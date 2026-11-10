@@ -20,8 +20,8 @@ class WorldPosition;
 // half way through changing its strategies and values, so it publishes this copy at the end of each of its updates
 // instead (PlayerbotAI::PublishView). Position, health and power are not here: they come from the unit's published
 // fields (GetPublished*). No strings, containers or strategy names: a reader gets plain values only.
-// A reader that may read the bot's containers (MapThreading::CanReadContainers, always true with one thread per map)
-// reads the bot itself, as before; the view serves the others.
+// A reader that may read the bot's containers (Acore::MapThreading::CanReadContainers, always true with one thread per
+// map) reads the bot itself, as before; the view serves the others.
 struct BotView
 {
     enum Flag : uint32

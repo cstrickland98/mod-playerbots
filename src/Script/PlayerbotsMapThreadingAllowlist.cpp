@@ -14,9 +14,9 @@
 
 namespace
 {
-    using MapThreading::AllowScope;
-    using MapThreading::ScriptAllowEntry;
-    using MapThreading::ScriptHookKind;
+    using Acore::MapThreading::AllowScope;
+    using Acore::MapThreading::ScriptAllowEntry;
+    using Acore::MapThreading::ScriptHookKind;
 
     // The module's scripts whose hooks can fire inside a colour pass (a grid task of a continent updated by several
     // threads). The core refuses more than one thread per map while a loaded script enables such a hook without a
@@ -48,7 +48,7 @@ namespace
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT,
             AllowScope::AnyDistance,
             "hands a whisper to the receiving bot, which queues it when the running task may not change that bot",
-            "review:PlayerbotAI::HandleCommand defers to the bot's update when CanWriteNow(bot) is false",
+            "review:PlayerbotAI::HandleCommand defers to the bot's update when CanChange(bot) is false",
             "b0bbf53d" },
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_GIVE_EXP, AllowScope::Self,
             "scales the bot's own experience; reads the group's member GUIDs under the group lock and whether each "
@@ -68,7 +68,7 @@ namespace
         { "PlayerbotsServerScript", ScriptHookKind::Server, SERVERHOOK_ON_PACKET_SENT, AllowScope::AnyDistance,
             "hands a packet sent to a bot or a master to the bots, which queue it under a lock when the running task "
                 "may not change them",
-            "review:PlayerbotAI::HandleBotOutgoingPacket defers when CanWriteNow(bot) is false; "
+            "review:PlayerbotAI::HandleBotOutgoingPacket defers when CanChange(bot) is false; "
                 "PacketHandlingHelper::AddPacket locks its queue", "b0bbf53d" },
 
         // Raid helpers: each acts only on its encounter's spells or creatures and returns early on maps that are not
@@ -112,7 +112,7 @@ namespace
             AllowScope::Self,
             "outside instance maps it only compares the creature's entry",
             "review:OnAllCreatureUpdate returns unless the map is instanceable", "b0bbf53d" },
-        { "MagtheridonDebrisDynamicObjectScript", ScriptHookKind::DynamicObject, MapThreading::ALL_SCRIPT_HOOKS,
+        { "MagtheridonDebrisDynamicObjectScript", ScriptHookKind::DynamicObject, Acore::MapThreading::ALL_SCRIPT_HOOKS,
             AllowScope::Self,
             "outside instance maps it only compares the dynamic object's spell id",
             "review:OnUpdate returns unless the map is instanceable", "b0bbf53d" },

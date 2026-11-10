@@ -104,7 +104,7 @@ bool EmoteActionBase::Emote(Unit* target, uint32 type, bool textEmote)
             PlayerbotAI* playerBotAI = GET_PLAYERBOT_AI(player);
             if (playerBotAI && !player->HasInArc(static_cast<float>(M_PI), bot, sPlayerbotAIConfig.SightDistance))
             {
-                MT_ASSERT_WRITABLE(player);
+                ACORE_ASSERT_OWNED(player);
                 player->SetFacingToObject(bot);
             }
         }

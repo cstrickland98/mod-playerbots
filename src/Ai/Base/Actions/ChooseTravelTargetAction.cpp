@@ -425,7 +425,7 @@ bool ChooseTravelTargetAction::SetGroupTarget(TravelTarget* target)
 
         TravelDestination* destination = nullptr;
         WorldPosition* point = nullptr;
-        if (PlayerbotAI::CanWriteNow(player))
+        if (PlayerbotAI::CanChange(player))
         {
             TravelTarget* groupTarget =
                 playerBotAI->GetAiObjectContext()->GetValue<TravelTarget*>("travel target")->Get();

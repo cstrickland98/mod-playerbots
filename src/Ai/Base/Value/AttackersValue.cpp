@@ -194,7 +194,7 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
             Creature* creature = dynamic_cast<Creature*>(*itr);
             if (creature && creature->GetVictim() == attacker)
             {
-                MT_ASSERT_WRITABLE(creature);
+                ACORE_ASSERT_OWNED(creature);
                 creature->AttackStop();
                 if (CharmInfo* charmInfo = creature->GetCharmInfo())
                     charmInfo->SetIsCommandAttack(false);

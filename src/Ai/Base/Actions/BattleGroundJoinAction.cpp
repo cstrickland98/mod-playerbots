@@ -92,7 +92,7 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type, BattlegroundTypeId bgTypeId)
         Player* member = ObjectAccessor::FindConnectedPlayer(itr->Guid);
         if (!member)
         {
-            if (bot->GetMap()->IsParallelPhase())
+            if (bot->GetMap()->InColourPass())
                 PlayerbotWorldThreadProcessor::instance().QueueOperation(
                     std::make_unique<AddPlayerBotOperation>(itr->Guid, 0));
             else
