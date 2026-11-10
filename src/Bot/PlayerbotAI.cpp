@@ -766,6 +766,12 @@ bool PlayerbotAI::CanChange(WorldObject const* object)
     return !map || Acore::MapThreading::CanChange(object);
 }
 
+bool PlayerbotAI::CanTarget(WorldObject const* object)
+{
+    Map* map = object ? object->FindMap() : nullptr;
+    return !map || !Acore::MapThreading::InCheckedPass() || Acore::MapThreading::IsWritable(object);
+}
+
 PlayerbotAI* PlayerbotAI::FindBotAI(Player* player)
 {
     // mt-check: allow MT070 the lookup PostToBot itself is built on
@@ -4094,8 +4100,9 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
     if (!IsValidUnit(target))
         return false;
 
-    // a target in another task's area (far or stale group target) cannot be written this tick: no cast
-    if (!CanChange(target))
+    // a target in another task's area (far or stale group target) cannot be written this tick: no cast. A serial-lane
+    // target (a real player, a scripted creature) can: the hit on it runs at the end of the pass
+    if (!CanTarget(target))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);

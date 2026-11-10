@@ -212,11 +212,12 @@ bool InviteGuildToGroupAction::Execute(Event /*event*/)
         if (WorldPosition(player).distance(bot) > 1000 && player->GetLevel() < 15)
             continue;
 
-        // the guild member may be anywhere: reading its AI values or inviting it from here is a far access
-        if (!PlayerbotAI::CanChange(player))
-            continue;
-
         PlayerbotAI* playerAi = GET_PLAYERBOT_AI(player);
+
+        // the guild member may be anywhere: reading a bot's AI values from here is a far access, a real player is
+        // only read here and Invite queues the handler when it may not be changed
+        if (playerAi ? !PlayerbotAI::CanChange(player) : !PlayerbotAI::CanReadContainers(player))
+            continue;
 
         if (playerAi)
         {

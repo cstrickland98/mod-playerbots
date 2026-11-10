@@ -437,8 +437,13 @@ public:
         return !Acore::MapThreading::InCheckedPass() || Acore::MapThreading::CanReadContainers(object);
     }
     // Whether the calling thread may change the object now: false while the object is in a grid that another thread
-    // of its map may be updating. Always true with one thread per map.
+    // of its map may be updating, and for an object in the serial lane (a real player, a scripted creature), whose
+    // code runs outside the colour passes. Always true with one thread per map.
     static bool CanChange(WorldObject const* object);
+    // Whether the calling thread may target the object with a cast or an attack: it stands in the running task's
+    // owned area (Acore::MapThreading::IsWritable). Unlike CanChange, true for an object in the serial lane: the core
+    // moves whatever of the target's code a hit or a swing runs out of the pass. Always true with one thread per map.
+    static bool CanTarget(WorldObject const* object);
 
     // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanChange; always with
     // one thread per map), otherwise at the start of the bot's next update, on the thread that updates it. For writes
