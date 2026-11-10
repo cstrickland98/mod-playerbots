@@ -12,6 +12,7 @@
 #include "GroupMgr.h"
 #include "GuildMgr.h"
 #include "GuildTaskMgr.h"
+#include "MapThreading.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -67,7 +68,7 @@ public:
             group = new Group;
             if (!group->Create(bot))
             {
-                delete group;
+                MapThreading::DeferDelete(group);
                 LOG_ERROR("playerbots", "GroupInviteOperation: Failed to create group for bot {}", bot->GetName());
                 return false;
             }
@@ -380,7 +381,7 @@ public:
         Group* group = new Group();
         if (!group->Create(leader))
         {
-            delete group;
+            MapThreading::DeferDelete(group);
             LOG_INFO("playerbots", "Team #{} <{}>: Can't create group for arena queue", team->GetId(),
                      team->GetName());
             return false;
