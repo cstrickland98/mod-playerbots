@@ -9,7 +9,7 @@
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
-int32 RtiTargetValue::GetRtiIndex(std::string const rti)
+int32 RtiTargetValue::GetRtiIndex(std::string const& rti)
 {
     int32 index = -1;
     if (rti == "star")

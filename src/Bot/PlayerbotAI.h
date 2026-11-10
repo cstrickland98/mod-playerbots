@@ -15,6 +15,7 @@
 #include "Event.h"
 #include "ForceRebuff.h"
 #include "Item.h"
+#include "MapThreading.h"
 #include "NewRpgInfo.h"
 #include "NewRpgStrategy.h"
 #include "ObjectGuid.h"
@@ -431,7 +432,10 @@ public:
     // bot's AI: Acore::MapThreading::CanReadContainers. Always true with one thread per map. Anything else of a far
     // object is read through its published fields (GetPublished*), and of a far bot through its view
     // (GetPublishedView).
-    static bool CanReadContainers(WorldObject const* object);
+    static bool CanReadContainers(WorldObject const* object)
+    {
+        return !Acore::MapThreading::InCheckedPass() || Acore::MapThreading::CanReadContainers(object);
+    }
     // Whether the calling thread may change the object now: false while the object is in a grid that another thread
     // of its map may be updating. Always true with one thread per map.
     static bool CanChange(WorldObject const* object);
@@ -745,6 +749,9 @@ private:
     static PlayerbotAI* FindBotAI(Player* player);
     // Queues fn for the start of this bot's next update (PostToBot); any thread
     void QueuePost(std::function<void(PlayerbotAI*)> fn);
+    // Appends entry to one of the deferred input queues, which HandleDeferredInput empties; any thread
+    template <class T>
+    void QueueDeferredInput(std::vector<T>& queue, std::type_identity_t<T> entry);
     // Whether RunInSerialLane runs fn now: no colour pass of the bot's map is running
     bool CanRunSerialNow() const;
     void QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)> fn);
@@ -802,7 +809,6 @@ protected:
     uint32 nextTransportCheck = 0;
     bool spellInterruptRequested = false;
 
-    // Bot view (BotView.h)
     uint32 updateSerial = 0;
     BotViewSlots viewSlots;
     uint32 viewStrategyChanges = 0;  // sum of the engines' GetStrategyChanges when viewStrategyFlags was computed

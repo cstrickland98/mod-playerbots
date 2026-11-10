@@ -20,7 +20,7 @@ public:
     {
     }
 
-    static int32 GetRtiIndex(std::string const rti);
+    static int32 GetRtiIndex(std::string const& rti);
     Unit* Calculate() override;
     static const int8 starIndex = 0;
     static const int8 circleIndex = 1;

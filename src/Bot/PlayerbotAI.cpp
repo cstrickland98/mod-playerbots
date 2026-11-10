@@ -165,6 +165,18 @@ bool HasMasterPacketHandler(PacketHandlerEntry const (&handlers)[N], uint16 opco
 
     return false;
 }
+
+// A bot's role strategy: live when the caller may read the bot, otherwise from its published view
+bool HasRoleStrategy(PlayerbotAI* botAI, bool live, StrategyType type, BotView::Flag flag)
+{
+    return live ? botAI->ContainsStrategy(type) : botAI->GetPublishedView().HasFlag(flag);
+}
+
+// AiFactory::GetPlayerSpecTab of the player when the caller may read it (live), otherwise of the bot's published view
+int GetRoleSpecTab(Player* player, PlayerbotAI* botAI, bool live)
+{
+    return live ? AiFactory::GetPlayerSpecTab(player) : botAI->GetPublishedView().specTab;
+}
 }  // namespace
 
 std::vector<std::string> PlayerbotAI::dispel_whitelist = {
@@ -748,11 +760,6 @@ void PlayerbotAI::HandleDeferredInput()
         post(this);
 }
 
-bool PlayerbotAI::CanReadContainers(WorldObject const* object)
-{
-    return Acore::MapThreading::CanReadContainers(object);
-}
-
 bool PlayerbotAI::CanChange(WorldObject const* object)
 {
     Map* map = object ? object->FindMap() : nullptr;
@@ -765,11 +772,17 @@ PlayerbotAI* PlayerbotAI::FindBotAI(Player* player)
     return player ? GET_PLAYERBOT_AI(player) : nullptr;
 }
 
-void PlayerbotAI::QueuePost(std::function<void(PlayerbotAI*)> fn)
+template <class T>
+void PlayerbotAI::QueueDeferredInput(std::vector<T>& queue, std::type_identity_t<T> entry)
 {
     std::lock_guard<std::mutex> lock(deferredInputLock);
-    deferredPosts.push_back(std::move(fn));
+    queue.push_back(std::move(entry));
     hasDeferredInput.store(true, std::memory_order_release);
+}
+
+void PlayerbotAI::QueuePost(std::function<void(PlayerbotAI*)> fn)
+{
+    QueueDeferredInput(deferredPosts, std::move(fn));
 }
 
 bool PlayerbotAI::PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotAI*)> fn)
@@ -1338,9 +1351,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
     // Whispers and party chat from other bots arrive on the speaker's thread
     if (bot && fromPlayer && !CanChange(bot))
     {
-        std::lock_guard<std::mutex> lock(deferredInputLock);
-        deferredCommands.push_back({type, text, fromPlayer->GetGUID()});
-        hasDeferredInput.store(true, std::memory_order_release);
+        QueueDeferredInput(deferredCommands, {type, text, fromPlayer->GetGUID()});
         return;
     }
 
@@ -1524,9 +1535,7 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
     // Sent from a grid task that does not own the bot: the opcodes below write the bot and its AI state
     if (!CanChange(bot))
     {
-        std::lock_guard<std::mutex> lock(deferredInputLock);
-        deferredBotPackets.push_back(packet);
-        hasDeferredInput.store(true, std::memory_order_release);
+        QueueDeferredInput(deferredBotPackets, packet);
         return;
     }
 
@@ -2358,10 +2367,9 @@ bool PlayerbotAI::IsRanged(Player* player, bool bySpec)
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_RANGED)
-                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_RANGED);
+        return HasRoleStrategy(botAi, live, STRATEGY_TYPE_RANGED, BotView::FLAG_RANGED);
 
-    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
+    int tab = GetRoleSpecTab(player, botAi, live);
     switch (player->getClass())
     {
         case CLASS_DEATH_KNIGHT:
@@ -2753,10 +2761,9 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_TANK)
-                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_TANK);
+        return HasRoleStrategy(botAi, live, STRATEGY_TYPE_TANK, BotView::FLAG_TANK);
 
-    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
+    int tab = GetRoleSpecTab(player, botAi, live);
     switch (player->getClass())
     {
         case CLASS_DEATH_KNIGHT:
@@ -2795,10 +2802,9 @@ bool PlayerbotAI::IsHeal(Player* player, bool bySpec)
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_HEAL)
-                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_HEAL);
+        return HasRoleStrategy(botAi, live, STRATEGY_TYPE_HEAL, BotView::FLAG_HEAL);
 
-    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
+    int tab = GetRoleSpecTab(player, botAi, live);
     switch (player->getClass())
     {
         case CLASS_PRIEST:
@@ -2834,10 +2840,9 @@ bool PlayerbotAI::IsDps(Player* player, bool bySpec)
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_DPS)
-                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_DPS);
+        return HasRoleStrategy(botAi, live, STRATEGY_TYPE_DPS, BotView::FLAG_DPS);
 
-    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
+    int tab = GetRoleSpecTab(player, botAi, live);
     switch (player->getClass())
     {
         case CLASS_MAGE:
