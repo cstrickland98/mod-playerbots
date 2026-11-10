@@ -784,7 +784,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
                                                     playerBot->getGender(), playerBot->getRace(),
                                                     playerBot->getClass(), playerBot->GetLevel());
             playerBot->CleanupsBeforeDelete();
-            delete playerBot;
+            delete playerBot; // mt-check: allow MT001 a bot being created at startup never enters the world
             bot_creation++;
         }
     }
