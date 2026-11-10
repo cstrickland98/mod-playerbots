@@ -30,6 +30,7 @@
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include "SharedDefines.h"
+#include "Synchronized.h"
 #include "WorldSession.h"
 #include "WorldSessionMgr.h"
 #include <algorithm>
@@ -45,19 +46,12 @@
 class BotInitGuard
 {
 public:
-    BotInitGuard(ObjectGuid guid) : guid(guid), active(false)
-    {
-        if (!botsBeingInitialized.contains(guid))
-        {
-            botsBeingInitialized.insert(guid);
-            active = true;
-        }
-    }
+    BotInitGuard(ObjectGuid guid) : guid(guid), active(botsBeingInitialized.Lock()->insert(guid).second) {}
 
     ~BotInitGuard()
     {
         if (active)
-            botsBeingInitialized.erase(guid);
+            botsBeingInitialized.Lock()->erase(guid);
     }
 
     bool IsLocked() const { return !active; }
@@ -65,10 +59,11 @@ public:
 private:
     ObjectGuid guid;
     bool active;
-    static std::unordered_set<ObjectGuid> botsBeingInitialized;
+    // Masters on every map thread can start an initialization
+    static Acore::Synchronized<std::unordered_set<ObjectGuid>> botsBeingInitialized;
 };
 
-std::unordered_set<ObjectGuid> BotInitGuard::botsBeingInitialized;
+Acore::Synchronized<std::unordered_set<ObjectGuid>> BotInitGuard::botsBeingInitialized;
 std::unordered_map<ObjectGuid, PendingBotLogin> PlayerbotHolder::botLoading;
 
 PlayerbotHolder::PlayerbotHolder() : PlayerbotAIBase(false) {}

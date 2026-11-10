@@ -9,6 +9,7 @@
 #include "ChooseTargetActions.h"
 #include "DKActions.h"
 #include "DruidActions.h"
+#include "EncounterHelpers.h"
 #include "FollowActions.h"
 #include "HunterActions.h"
 #include "KaraActions.h"
@@ -130,8 +131,9 @@ float AttumenTheHuntsmanWaitForDpsMultiplier::GetValue(Action* action)
     time_t const now = std::time(nullptr);
     constexpr uint8 dpsWaitSeconds = 5;
 
-    auto it = attumenDpsWaitTimer.find(attumen->GetMap()->GetInstanceId());
-    if (it == attumenDpsWaitTimer.end() || (now - it->second) < dpsWaitSeconds)
+    std::optional<time_t> const waitStart =
+        EncounterHelpers::FindShared(attumenDpsWaitTimer, attumen->GetMap()->GetInstanceId());
+    if (!waitStart || (now - *waitStart) < dpsWaitSeconds)
         return 0.0f;
 
     return 1.0f;
@@ -345,8 +347,9 @@ float NetherspiteWaitForDpsMultiplier::GetValue(Action* action)
     time_t const now = std::time(nullptr);
     constexpr uint8 dpsWaitSeconds = 5;
 
-    auto it = netherspiteDpsWaitTimer.find(netherspite->GetMap()->GetInstanceId());
-    if (it == netherspiteDpsWaitTimer.end() || (now - it->second) < dpsWaitSeconds)
+    std::optional<time_t> const waitStart =
+        EncounterHelpers::FindShared(netherspiteDpsWaitTimer, netherspite->GetMap()->GetInstanceId());
+    if (!waitStart || (now - *waitStart) < dpsWaitSeconds)
         return 0.0f;
 
      return 1.0f;
@@ -480,8 +483,9 @@ float NightbaneWaitForDpsMultiplier::GetValue(Action* action)
     time_t const now = std::time(nullptr);
     constexpr uint8 dpsWaitSeconds = 8;
 
-    auto it = nightbaneDpsWaitTimer.find(nightbane->GetMap()->GetInstanceId());
-    if (it == nightbaneDpsWaitTimer.end() || (now - it->second) < dpsWaitSeconds)
+    std::optional<time_t> const waitStart =
+        EncounterHelpers::FindShared(nightbaneDpsWaitTimer, nightbane->GetMap()->GetInstanceId());
+    if (!waitStart || (now - *waitStart) < dpsWaitSeconds)
         return 0.0f;
 
     return 1.0f;
@@ -539,9 +543,10 @@ float NightbaneDisableMovementMultiplier::GetValue(Action* action)
     time_t const now = std::time(nullptr);
     constexpr uint8 flightPhaseDurationSeconds = 35;
 
-    auto const it = nightbaneFlightPhaseStartTimer.find(nightbane->GetMap()->GetInstanceId());
-    if (it == nightbaneFlightPhaseStartTimer.end() ||
-        (now - it->second) >= flightPhaseDurationSeconds)
+    std::optional<time_t> const flightStart =
+        EncounterHelpers::FindShared(nightbaneFlightPhaseStartTimer, nightbane->GetMap()->GetInstanceId());
+    if (!flightStart ||
+        (now - *flightStart) >= flightPhaseDurationSeconds)
     {
         return 1.0f;
     }

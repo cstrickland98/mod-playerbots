@@ -32,17 +32,17 @@ bool KarazhanResetEncounterStatesAction::Execute(Event /*event*/)
     if (isMechanicTracker)
     {
         if (!AI_VALUE2(Unit*, "find target", "midnight") &&
-            attumenDpsWaitTimer.erase(instanceId) > 0)
+            attumenDpsWaitTimer.Lock()->erase(instanceId) > 0)
         {
             reset = true;
         }
 
         if (!AI_VALUE2(Unit*, "find target", "nightbane"))
         {
-            if (nightbaneDpsWaitTimer.erase(instanceId) > 0)
+            if (nightbaneDpsWaitTimer.Lock()->erase(instanceId) > 0)
                 reset = true;
 
-            if (nightbaneFlightPhaseStartTimer.erase(instanceId) > 0)
+            if (nightbaneFlightPhaseStartTimer.Lock()->erase(instanceId) > 0)
                 reset = true;
         }
     }
@@ -59,7 +59,7 @@ bool KarazhanResetEncounterStatesAction::Execute(Event /*event*/)
 
     if (!AI_VALUE2(Unit*, "find target", "netherspite"))
     {
-        if (isMechanicTracker && netherspiteDpsWaitTimer.erase(instanceId) > 0)
+        if (isMechanicTracker && netherspiteDpsWaitTimer.Lock()->erase(instanceId) > 0)
             reset = true;
 
         Action* redAction = context->GetAction("netherspite block red beam");
@@ -83,13 +83,13 @@ bool KarazhanResetEncounterStatesAction::Execute(Event /*event*/)
             reset = true;
         }
 
-        if (currentRedBlocker.erase(instanceId) > 0)
+        if (currentRedBlocker.Lock()->erase(instanceId) > 0)
             reset = true;
 
-        if (currentGreenBlocker.erase(instanceId) > 0)
+        if (currentGreenBlocker.Lock()->erase(instanceId) > 0)
             reset = true;
 
-        if (currentBlueBlocker.erase(instanceId) > 0)
+        if (currentBlueBlocker.Lock()->erase(instanceId) > 0)
             reset = true;
     }
 
@@ -247,7 +247,7 @@ bool AttumenTheHuntsmanSetDpsTimerAction::Execute(Event /*event*/)
 {
     uint32 const instanceId = bot->GetMap()->GetInstanceId();
     time_t const now = std::time(nullptr);
-    return attumenDpsWaitTimer.try_emplace(instanceId, now).second;
+    return attumenDpsWaitTimer.Lock()->try_emplace(instanceId, now).second;
 }
 
 // Moroes
@@ -985,7 +985,7 @@ bool NetherspiteManageTimersAndTrackersAction::Execute(Event /*event*/)
 
     if (IsBanishPhase(netherspite))
     {
-        if (isMechanicTracker && netherspiteDpsWaitTimer.erase(instanceId) > 0)
+        if (isMechanicTracker && netherspiteDpsWaitTimer.Lock()->erase(instanceId) > 0)
             didSomething = true;
 
         Action* redAction = context->GetAction("netherspite block red beam");
@@ -1009,7 +1009,7 @@ bool NetherspiteManageTimersAndTrackersAction::Execute(Event /*event*/)
             didSomething = true;
         }
     }
-    else if (isMechanicTracker && netherspiteDpsWaitTimer.try_emplace(instanceId, now).second)
+    else if (isMechanicTracker && netherspiteDpsWaitTimer.Lock()->try_emplace(instanceId, now).second)
     {
         didSomething = true;
     }
@@ -1536,19 +1536,19 @@ bool NightbaneManageTimersAndTrackersAction::Execute(Event /*event*/)
 
         if (isMechanicTracker)
         {
-            if (nightbaneFlightPhaseStartTimer.erase(instanceId) > 0)
+            if (nightbaneFlightPhaseStartTimer.Lock()->erase(instanceId) > 0)
                 didSomething = true;
 
-            if (nightbaneDpsWaitTimer.try_emplace(instanceId, now).second)
+            if (nightbaneDpsWaitTimer.Lock()->try_emplace(instanceId, now).second)
                 didSomething = true;
         }
     }
     else if (isMechanicTracker)
     {
-        if (nightbaneDpsWaitTimer.erase(instanceId) > 0)
+        if (nightbaneDpsWaitTimer.Lock()->erase(instanceId) > 0)
             didSomething = true;
 
-        if (nightbaneFlightPhaseStartTimer.try_emplace(instanceId, now).second)
+        if (nightbaneFlightPhaseStartTimer.Lock()->try_emplace(instanceId, now).second)
             didSomething = true;
     }
 

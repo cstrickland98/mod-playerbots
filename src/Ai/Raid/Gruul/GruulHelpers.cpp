@@ -6,10 +6,10 @@
 
 #include "GruulHelpers.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <limits>
 #include <list>
-#include <mutex>
 #include <unordered_map>
 
 using namespace EncounterHelpers;
@@ -20,8 +20,10 @@ namespace GruulHelpers
 namespace
 {
 
-std::mutex gruulStateMutex;
-std::unordered_map<uint32, GruulInstanceState> gruulStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, GruulInstanceState>> gruulStates;
 
 } // end anonymous namespace (Shared)
 
@@ -200,15 +202,15 @@ bool HasGroundSlam(Player* bot)
 
 GruulInstanceState& GruulState(uint32 instanceId)
 {
-    std::lock_guard lock(gruulStateMutex);
-    return gruulStates[instanceId];
+    auto states = gruulStates.Lock();
+    return (*states)[instanceId];
 }
 
 GruulInstanceState* FindGruulState(uint32 instanceId)
 {
-    std::lock_guard lock(gruulStateMutex);
-    auto it = gruulStates.find(instanceId);
-    return it != gruulStates.end() ? &it->second : nullptr;
+    auto states = gruulStates.Lock();
+    auto it = states->find(instanceId);
+    return it != states->end() ? &it->second : nullptr;
 }
 
 }

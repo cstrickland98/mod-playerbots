@@ -53,7 +53,7 @@ bool SuggestWhatToDoAction::isUseful()
 
 bool SuggestWhatToDoAction::Execute(Event /*event*/)
 {
-    uint32 index = rand() % suggestions.size();
+    uint32 index = urand(0, suggestions.size() - 1);
     auto fnct_ptr = suggestions[index];
     fnct_ptr();
 

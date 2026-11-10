@@ -12,6 +12,7 @@
 #include "NearestNpcsValue.h"
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
+#include "Random.h"
 #include "RtiValue.h"
 #include "Vehicle.h"
 #include <ctime>
@@ -308,7 +309,7 @@ Position IccPutricideGrowingOozePuddleAction::CalculateSafeMovePosition(Unit* cl
 
     if (dist < minDistance * 2.0f)
     {
-        float randomAngle = static_cast<float>(rand()) / static_cast<float>(RAND_MAX) * 2.0f * static_cast<float>(M_PI);
+        float randomAngle = frand(0.0f, 2.0f * static_cast<float>(M_PI));
         dx = std::cos(randomAngle);
         dy = std::sin(randomAngle);
     }

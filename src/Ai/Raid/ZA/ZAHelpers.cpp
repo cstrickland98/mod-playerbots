@@ -7,6 +7,7 @@
 #include "ZAHelpers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -67,8 +68,10 @@ namespace ZaHelpers
 namespace
 {
 
-std::mutex zaStateMutex;
-std::unordered_map<uint32, ZaInstanceState> zaStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, ZaInstanceState>> zaStates;
 
 }
 
@@ -330,19 +333,19 @@ Player* GetZuljinCreepingParalysisDispelTarget(Player* bot)
 
 ZaInstanceState& ZaState(uint32 instanceId)
 {
-    std::lock_guard lock(zaStateMutex);
-    return zaStates[instanceId];
+    auto states = zaStates.Lock();
+    return (*states)[instanceId];
 }
 
 bool ZaResetInstance(uint32 instanceId)
 {
-    std::lock_guard lock(zaStateMutex);
-    auto it = zaStates.find(instanceId);
-    if (it == zaStates.end())
+    auto states = zaStates.Lock();
+    auto it = states->find(instanceId);
+    if (it == states->end())
         return false;
 
     bool const wasSet = it->second.akilzonStormTimer.has_value();
-    zaStates.erase(it);
+    states->erase(it);
     return wasSet;
 }
 

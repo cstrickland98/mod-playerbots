@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include "Synchronized.h"
 #include "Timer.h"
 #include "Unit.h"
 #include <mutex>
@@ -248,21 +249,41 @@ bool UseSoulstoneSelfAction::Execute(Event /*event*/)
 }
 
 // Reservation map for soulstone targets (GUID -> reservation expiry in ms)
-static std::unordered_map<ObjectGuid, uint32> soulstoneReservations;
-static std::mutex soulstoneReservationsMutex;
+// Shared by the warlocks on every map thread; no game code runs under its lock
+static Acore::Synchronized<std::unordered_map<ObjectGuid, uint32>> soulstoneReservations;
 
 // Helper to clean up expired reservations
 void CleanupSoulstoneReservations()
 {
     uint32 now = getMSTime();
-    std::lock_guard<std::mutex> lock(soulstoneReservationsMutex);
-    for (auto it = soulstoneReservations.begin(); it != soulstoneReservations.end();)
+    auto reservations = soulstoneReservations.Lock();
+    for (auto it = reservations->begin(); it != reservations->end();)
     {
         if (it->second <= now)
-            it = soulstoneReservations.erase(it);
+            it = reservations->erase(it);
         else
             ++it;
     }
+}
+
+// Whether another warlock reserved the target's soulstone and the reservation has not run out
+static bool IsSoulstoneReserved(ObjectGuid target, uint32 now)
+{
+    auto reservations = soulstoneReservations.Lock();
+    auto const it = reservations->find(target);
+    return it != reservations->end() && it->second > now;
+}
+
+// Reserves the target's soulstone for 2.5 seconds; false when another warlock holds it
+static bool ReserveSoulstone(ObjectGuid target, uint32 now)
+{
+    auto reservations = soulstoneReservations.Lock();
+    uint32& expiry = (*reservations)[target];
+    if (expiry > now)
+        return false;
+
+    expiry = now + 2500;
+    return true;
 }
 
 // Use the soulstone item on the bot's master with nc strategy "ss master"
@@ -280,13 +301,8 @@ bool UseSoulstoneMasterAction::Execute(Event /*event*/)
 
     uint32 now = getMSTime();
 
-    {
-        std::lock_guard<std::mutex> lock(soulstoneReservationsMutex);
-        if (soulstoneReservations.count(master->GetGUID()) && soulstoneReservations[master->GetGUID()] > now)
-            return false;  // Already being soulstoned
-
-        soulstoneReservations[master->GetGUID()] = now + 2500;  // Reserve for 2.5 seconds
-    }
+    if (!ReserveSoulstone(master->GetGUID(), now))
+        return false;  // Already being soulstoned
 
     float distance = ServerFacade::instance().GetDistance2d(bot, master);
     if (distance >= 30.0f)
@@ -324,16 +340,13 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
                     PlayerbotAI::IsMainTank(member) &&
                     !HasSoulstoneAura(member))
                 {
-                    std::lock_guard<std::mutex> lock(soulstoneReservationsMutex);
-                    if (soulstoneReservations.count(member->GetGUID()) &&
-                        soulstoneReservations[member->GetGUID()] > now)
+                    if (IsSoulstoneReserved(member->GetGUID(), now))
                         continue;  // Already being soulstoned
 
                     float distance = ServerFacade::instance().GetDistance2d(bot, member);
-                    if (distance < 30.0f && bot->IsWithinLOSInMap(member))
+                    if (distance < 30.0f && bot->IsWithinLOSInMap(member) && ReserveSoulstone(member->GetGUID(), now))
                     {
                         chosenTank = member;
-                        soulstoneReservations[chosenTank->GetGUID()] = now + 2500;  // Reserve for 2.5 seconds
                         break;
                     }
                 }
@@ -351,16 +364,14 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
                     if (member && member->IsAlive() && PlayerbotAI::CanReadNow(member) && PlayerbotAI::IsTank(member) &&
                         !HasSoulstoneAura(member))
                     {
-                        std::lock_guard<std::mutex> lock(soulstoneReservationsMutex);
-                        if (soulstoneReservations.count(member->GetGUID()) &&
-                            soulstoneReservations[member->GetGUID()] > now)
+                        if (IsSoulstoneReserved(member->GetGUID(), now))
                             continue;  // Already being soulstoned
 
                         float distance = ServerFacade::instance().GetDistance2d(bot, member);
-                        if (distance < 30.0f && bot->IsWithinLOSInMap(member))
+                        if (distance < 30.0f && bot->IsWithinLOSInMap(member) &&
+                            ReserveSoulstone(member->GetGUID(), now))
                         {
                             chosenTank = member;
-                            soulstoneReservations[chosenTank->GetGUID()] = now + 2500;  // Reserve for 2.5 seconds
                             break;
                         }
                     }
@@ -399,16 +410,14 @@ bool UseSoulstoneHealerAction::Execute(Event /*event*/)
                     !HasSoulstoneAura(member))
                 {
                     {
-                        std::lock_guard<std::mutex> lock(soulstoneReservationsMutex);
-                        if (soulstoneReservations.count(member->GetGUID()) &&
-                            soulstoneReservations[member->GetGUID()] > now)
+                        if (IsSoulstoneReserved(member->GetGUID(), now))
                             continue;  // Already being soulstoned
 
                         float distance = ServerFacade::instance().GetDistance2d(bot, member);
-                        if (distance < 30.0f && bot->IsWithinLOSInMap(member))
+                        if (distance < 30.0f && bot->IsWithinLOSInMap(member) &&
+                            ReserveSoulstone(member->GetGUID(), now))
                         {
                             healer = member;
-                            soulstoneReservations[healer->GetGUID()] = now + 2500;  // Reserve for 2.5 seconds
                             break;
                         }
                     }

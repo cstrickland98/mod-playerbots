@@ -755,8 +755,8 @@ bool EmoteAction::Execute(Event event)
     if (!param.empty() && textEmotes.find(param) != textEmotes.end())
     {
         WorldPacket data(SMSG_TEXT_EMOTE);
-        data << textEmotes[param];
-        data << GetNumberOfEmoteVariants((TextEmotes)textEmotes[param], bot->getRace(), bot->getGender());
+        data << textEmotes.at(param);
+        data << GetNumberOfEmoteVariants((TextEmotes)textEmotes.at(param), bot->getRace(), bot->getGender());
         data << ((bot->GetTarget() && urand(0, 1)) ? bot->GetTarget() : ObjectGuid::Empty);
         bot->GetSession()->HandleTextEmoteOpcode(data);
         return true;
@@ -764,13 +764,13 @@ bool EmoteAction::Execute(Event event)
 
     if (param.empty() || emotes.find(param) == emotes.end())
     {
-        uint32 index = rand() % emotes.size();
+        uint32 index = urand(0, emotes.size() - 1);
         for (std::map<std::string, uint32>::iterator i = emotes.begin(); i != emotes.end() && index; ++i, --index)
             emote = i->second;
     }
     else
     {
-        emote = emotes[param];
+        emote = emotes.at(param);
     }
 
     if (param.find("text") == 0)

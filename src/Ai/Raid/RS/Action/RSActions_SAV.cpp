@@ -4,8 +4,10 @@
  * or (at your option) any later version.
  */
 
+#include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "RSActions.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -20,7 +22,8 @@ namespace
     constexpr float RS_SAVIANA_BEACON_RING = 18.0f;
     constexpr float RS_SAVIANA_BEACON_REACH = 3.0f;
 
-    std::map<std::pair<uint32, ObjectGuid>, int> g_savianaBeaconSlot;
+    // Slot of each beaconed bot, keyed by instance and bot; shared by instances updating on different map threads
+    Acore::Synchronized<std::map<std::pair<uint32, ObjectGuid>, int>> g_savianaBeaconSlot;
 
     Position RsSavianaBeaconSlotPos(int slot)
     {
@@ -39,7 +42,8 @@ namespace
 
     constexpr float RS_SAVIANA_BEACON_DANGER = 12.0f;
 
-    std::map<std::pair<uint32, ObjectGuid>, int> g_savianaMeleeSlot;
+    // Slot of each melee bot, keyed by instance and bot; shared by instances updating on different map threads
+    Acore::Synchronized<std::map<std::pair<uint32, ObjectGuid>, int>> g_savianaMeleeSlot;
 
     constexpr float RS_SAVIANA_FRONT_RANGE = 30.0f;
 
@@ -66,7 +70,7 @@ bool RsSavianaConflagrationAction::Execute(Event )
 
     if (!bot->HasAura(SPELL_FLAME_BEACON))
     {
-        g_savianaBeaconSlot.erase(myKey);
+        g_savianaBeaconSlot.Lock()->erase(myKey);
         return false;
     }
 
@@ -83,18 +87,19 @@ bool RsSavianaConflagrationAction::Execute(Event )
                 if (!member->HasAura(SPELL_FLAME_BEACON))
                     continue;
 
-                auto it = g_savianaBeaconSlot.find(std::make_pair(instanceId, member->GetGUID()));
-                if (it != g_savianaBeaconSlot.end())
-                    reserved.insert(it->second);
+                std::optional<int> const slot =
+                    EncounterHelpers::FindShared(g_savianaBeaconSlot, std::make_pair(instanceId, member->GetGUID()));
+                if (slot)
+                    reserved.insert(*slot);
             }
         }
     }
 
     int mySlot = -1;
 
-    auto mem = g_savianaBeaconSlot.find(myKey);
-    if (mem != g_savianaBeaconSlot.end() && !reserved.count(mem->second))
-        mySlot = mem->second;
+    std::optional<int> const previousSlot = EncounterHelpers::FindShared(g_savianaBeaconSlot, myKey);
+    if (previousSlot && !reserved.count(*previousSlot))
+        mySlot = *previousSlot;
 
     if (mySlot < 0)
     {
@@ -116,7 +121,7 @@ bool RsSavianaConflagrationAction::Execute(Event )
     if (mySlot < 0)
         return false;
 
-    g_savianaBeaconSlot[myKey] = mySlot;
+    (*g_savianaBeaconSlot.Lock())[myKey] = mySlot;
 
     Position const target = RsSavianaBeaconSlotPos(mySlot);
     if (bot->GetExactDist2d(target.GetPositionX(), target.GetPositionY()) <= RS_SAVIANA_BEACON_REACH)
@@ -239,7 +244,7 @@ bool RsSavianaMeleeSpreadAction::Execute(Event )
     Unit* boss = AI_VALUE2(Unit*, "find target", "saviana ragefire");
     if (!boss || !boss->IsLevitating())
     {
-        g_savianaMeleeSlot.erase(myKey);
+        g_savianaMeleeSlot.Lock()->erase(myKey);
         return false;
     }
 
@@ -270,9 +275,10 @@ bool RsSavianaMeleeSpreadAction::Execute(Event )
                     continue;
                 }
 
-                auto it = g_savianaMeleeSlot.find(std::make_pair(instanceId, member->GetGUID()));
-                if (it != g_savianaMeleeSlot.end())
-                    reserved.insert(it->second);
+                std::optional<int> const slot =
+                    EncounterHelpers::FindShared(g_savianaMeleeSlot, std::make_pair(instanceId, member->GetGUID()));
+                if (slot)
+                    reserved.insert(*slot);
             }
         }
     }
@@ -290,9 +296,9 @@ bool RsSavianaMeleeSpreadAction::Execute(Event )
 
     int mySlot = -1;
 
-    auto mem = g_savianaMeleeSlot.find(myKey);
-    if (mem != g_savianaMeleeSlot.end() && slotSafe(mem->second))
-        mySlot = mem->second;
+    std::optional<int> const previousSlot = EncounterHelpers::FindShared(g_savianaMeleeSlot, myKey);
+    if (previousSlot && slotSafe(*previousSlot))
+        mySlot = *previousSlot;
 
     if (mySlot < 0)
     {
@@ -313,7 +319,7 @@ bool RsSavianaMeleeSpreadAction::Execute(Event )
 
     if (mySlot < 0)
     {
-        g_savianaMeleeSlot.erase(myKey);
+        g_savianaMeleeSlot.Lock()->erase(myKey);
 
         Position const* nearest = nullptr;
         float nearestDist = std::numeric_limits<float>::max();
@@ -349,7 +355,7 @@ bool RsSavianaMeleeSpreadAction::Execute(Event )
                            bot->GetPositionZ());
     }
 
-    g_savianaMeleeSlot[myKey] = mySlot;
+    (*g_savianaMeleeSlot.Lock())[myKey] = mySlot;
 
     Position const target = RsSavianaMeleeSlotPos(mySlot);
     if (bot->GetExactDist2d(target.GetPositionX(), target.GetPositionY()) <= RS_SAVIANA_MELEE_REACH)

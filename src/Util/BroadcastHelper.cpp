@@ -721,7 +721,7 @@ bool BroadcastHelper::BroadcastSuggestQuest(PlayerbotAI* botAI, std::vector<uint
     if (urand(1, sPlayerbotAIConfig.BroadcastChanceMaxValue) <= sPlayerbotAIConfig.BroadcastChanceSuggestQuest)
     {
 
-        int index = rand() % quests.size();
+        uint32 index = urand(0, quests.size() - 1);
 
         Quest const* quest = sObjectMgr->GetQuestTemplate(quests[index]);
 
@@ -865,7 +865,9 @@ bool BroadcastHelper::BroadcastSuggestSomethingToxic(PlayerbotAI* botAI, Player*
 
         std::map<std::string, std::string> placeholders;
 
-        placeholders["%random_inventory_item_link"] = botItems.size() > 0 ? botAI->GetChatHelper()->FormatItem(botItems[rand() % botItems.size()]->GetTemplate()) : PlayerbotTextMgr::instance().GetBotText("string_empty_link");
+        placeholders["%random_inventory_item_link"] = botItems.size() > 0 ?
+            botAI->GetChatHelper()->FormatItem(botItems[urand(0, botItems.size() - 1)]->GetTemplate()) :
+            PlayerbotTextMgr::instance().GetBotText("string_empty_link");
 
         placeholders["%my_role"] = ChatHelper::FormatClass(bot, AiFactory::GetPlayerSpecTab(bot));
         AreaTableEntry const* current_area = botAI->GetCurrentArea();
@@ -913,12 +915,14 @@ bool BroadcastHelper::BroadcastSuggestToxicLinks(PlayerbotAI* botAI, Player* bot
 
         std::map<std::string, std::string> placeholders;
 
-        placeholders["%random_inventory_item_link"] = botItems.size() > 0 ? botAI->GetChatHelper()->FormatItem(botItems[rand() % botItems.size()]->GetTemplate()) : PlayerbotTextMgr::instance().GetBotText("string_empty_link");
+        placeholders["%random_inventory_item_link"] = botItems.size() > 0 ?
+            botAI->GetChatHelper()->FormatItem(botItems[urand(0, botItems.size() - 1)]->GetTemplate()) :
+            PlayerbotTextMgr::instance().GetBotText("string_empty_link");
         placeholders["%prefix"] = sPlayerbotAIConfig.ToxicLinksPrefix;
 
         if (incompleteQuests.size() > 0)
         {
-            Quest const* quest = sObjectMgr->GetQuestTemplate(incompleteQuests[rand() % incompleteQuests.size()]);
+            Quest const* quest = sObjectMgr->GetQuestTemplate(incompleteQuests[urand(0, incompleteQuests.size() - 1)]);
             placeholders["%random_taken_quest_or_item_link"] = botAI->GetChatHelper()->FormatQuest(quest);
         }
         else

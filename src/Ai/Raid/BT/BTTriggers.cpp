@@ -130,12 +130,12 @@ bool SupremusPullingBossOrChangingPhaseTrigger::IsActive()
     if (!supremus)
         return false;
 
-    auto it = supremusPhaseTimer.find(supremus->GetMap()->GetInstanceId());
-    if (it == supremusPhaseTimer.end())
+    std::optional<time_t> const phaseStart = FindShared(supremusPhaseTimer, supremus->GetMap()->GetInstanceId());
+    if (!phaseStart)
         return false;
 
     const time_t now = time(nullptr);
-    const time_t elapsed = now - it->second;
+    const time_t elapsed = now - *phaseStart;
 
     // Active during first 10 seconds, or during 60-70, 120-130, etc.
     return (elapsed < 10) || ((elapsed % 60) < 10 && elapsed >= 60);
@@ -277,11 +277,11 @@ bool GurtoggBloodboilPullingBossTrigger::IsActive()
     if (!gurtogg)
         return false;
 
-    auto it = gurtoggPhaseTimer.find(gurtogg->GetMap()->GetInstanceId());
-    if (it == gurtoggPhaseTimer.end())
+    std::optional<time_t> const phaseStart = FindShared(gurtoggPhaseTimer, gurtogg->GetMap()->GetInstanceId());
+    if (!phaseStart)
         return false;
 
-    const time_t elapsed = std::time(nullptr) - it->second;
+    const time_t elapsed = std::time(nullptr) - *phaseStart;
     return elapsed < 10;
 }
 

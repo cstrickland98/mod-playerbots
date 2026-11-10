@@ -7,6 +7,7 @@
 #include "HyjalHelpers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -24,8 +25,10 @@ namespace HyjalHelpers
 namespace
 {
 
-std::mutex hyjalStateMutex;
-std::unordered_map<uint32, HyjalInstanceState> hyjalStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, HyjalInstanceState>> hyjalStates;
 
 std::vector<Position> const& GetCachedHazardPositions(PlayerbotAI* botAI, char const* value)
 {
@@ -683,19 +686,19 @@ bool GetPendingAirBurstCast(uint32 instanceId, AirBurstData& airBurst)
 
 HyjalInstanceState& HyjalState(uint32 instanceId)
 {
-    std::lock_guard lock(hyjalStateMutex);
-    return hyjalStates[instanceId];
+    auto states = hyjalStates.Lock();
+    return (*states)[instanceId];
 }
 
 bool HyjalResetInstance(uint32 instanceId)
 {
-    std::lock_guard lock(hyjalStateMutex);
-    auto it = hyjalStates.find(instanceId);
-    if (it == hyjalStates.end())
+    auto states = hyjalStates.Lock();
+    auto it = states->find(instanceId);
+    if (it == states->end())
         return false;
 
     bool const wasSet = it->second.archimondeAirBurstTarget.has_value();
-    hyjalStates.erase(it);
+    states->erase(it);
     return wasSet;
 }
 

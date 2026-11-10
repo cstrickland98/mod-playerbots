@@ -281,12 +281,14 @@ bool ChatReplyAction::HandleToxicLinksReply(Player* bot, ChatChannelSource chatC
     std::vector<Item*> botItems = GET_PLAYERBOT_AI(bot)->GetInventoryAndEquippedItems();
 
     std::map<std::string, std::string> placeholders;
-    placeholders["%random_inventory_item_link"] = botItems.size() > 0 ? GET_PLAYERBOT_AI(bot)->GetChatHelper()->FormatItem(botItems[rand() % botItems.size()]->GetTemplate()) : PlayerbotTextMgr::instance().GetBotText("string_empty_link");
+    placeholders["%random_inventory_item_link"] = botItems.size() > 0 ?
+        GET_PLAYERBOT_AI(bot)->GetChatHelper()->FormatItem(botItems[urand(0, botItems.size() - 1)]->GetTemplate()) :
+        PlayerbotTextMgr::instance().GetBotText("string_empty_link");
     placeholders["%prefix"] = sPlayerbotAIConfig.ToxicLinksPrefix;
 
     if (incompleteQuests.size() > 0)
     {
-        Quest const* quest = sObjectMgr->GetQuestTemplate(incompleteQuests[rand() % incompleteQuests.size()]);
+        Quest const* quest = sObjectMgr->GetQuestTemplate(incompleteQuests[urand(0, incompleteQuests.size() - 1)]);
         placeholders["%random_taken_quest_or_item_link"] = GET_PLAYERBOT_AI(bot)->GetChatHelper()->FormatQuest(quest);
     }
     else

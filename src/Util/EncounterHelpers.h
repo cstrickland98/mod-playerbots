@@ -10,6 +10,7 @@
 #include "Common.h"
 #include "ObjectGuid.h"
 #include "Position.h"
+#include "Synchronized.h"
 #include <initializer_list>
 #include <optional>
 #include <utility>
@@ -258,6 +259,21 @@ std::vector<Position> GetDynamicObjectPositions(Player* bot, float searchRadius,
 // Ice Block, Divine Shield, and/or Cloak of Shadows can be used to nullify or ignore several
 // dangerous boss mechanics.
 uint32 GetSelfImmunitySpell(Player* bot);
+
+// Encounter trackers shared by the bots of every instance (keyed by instance or bot) are Synchronized maps, since
+// instances update on several map threads at once. FindShared copies one entry out, so the caller goes on without
+// holding the lock.
+template<typename Map>
+std::optional<typename Map::mapped_type> FindShared(Acore::Synchronized<Map> const& map,
+    typename Map::key_type const& key)
+{
+    auto const locked = map.Lock();
+    auto const it = locked->find(key);
+    if (it == locked->end())
+        return std::nullopt;
+
+    return it->second;
+}
 
 }
 

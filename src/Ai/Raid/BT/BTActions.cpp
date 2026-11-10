@@ -27,32 +27,32 @@ bool BlackTempleEraseTimersAndTrackersAction::Execute(Event /*event*/)
         if (!AI_VALUE2(Unit*, "find target", "illidan stormrage") &&
             !AI_VALUE2(Unit*, "find target", "flame of azzinoth"))
         {
-            if (illidanBossDpsWaitTimer.erase(instanceId) > 0)
+            if (illidanBossDpsWaitTimer.Lock()->erase(instanceId) > 0)
                 erased = true;
-            if (illidanFlameDpsWaitTimer.erase(instanceId) > 0)
+            if (illidanFlameDpsWaitTimer.Lock()->erase(instanceId) > 0)
                 erased = true;
-            if (illidanLastPhase.erase(instanceId) > 0)
+            if (illidanLastPhase.Lock()->erase(instanceId) > 0)
                 erased = true;
-            if (illidanShadowTrapGuid.erase(guid) > 0)
+            if (illidanShadowTrapGuid.Lock()->erase(guid) > 0)
                 erased = true;
-            if (illidanShadowTrapDestination.erase(guid) > 0)
+            if (illidanShadowTrapDestination.Lock()->erase(guid) > 0)
                 erased = true;
-            if (flameTankWaypointIndex.erase(guid) > 0)
+            if (flameTankWaypointIndex.Lock()->erase(guid) > 0)
                 erased = true;
-            if (westFlameGuid.erase(instanceId) > 0)
+            if (westFlameGuid.Lock()->erase(instanceId) > 0)
                 erased = true;
-            if (eastFlameGuid.erase(instanceId) > 0)
+            if (eastFlameGuid.Lock()->erase(instanceId) > 0)
                 erased = true;
         }
         if (!AI_VALUE2(Unit*, "find target", "gathios the shatterer"))
         {
-            if (councilDpsWaitTimer.erase(instanceId) > 0)
+            if (councilDpsWaitTimer.Lock()->erase(instanceId) > 0)
                 erased = true;
-            if (gathiosTankStep.erase(guid) > 0)
+            if (gathiosTankStep.Lock()->erase(guid) > 0)
                 erased = true;
         }
         if (!AI_VALUE2(Unit*, "find target", "mother shahraz") &&
-            shahrazTankStep.erase(guid) > 0)
+            shahrazTankStep.Lock()->erase(guid) > 0)
         {
             erased = true;
         }
@@ -60,7 +60,7 @@ bool BlackTempleEraseTimersAndTrackersAction::Execute(Event /*event*/)
     }
     else if (PlayerbotAI::IsHeal(bot))
     {
-        if (zerevorHealStep.erase(guid) > 0)
+        if (zerevorHealStep.Lock()->erase(guid) > 0)
             return true;
         else
             return false;
@@ -69,17 +69,17 @@ bool BlackTempleEraseTimersAndTrackersAction::Execute(Event /*event*/)
     {
         bool erased = false;
         if (!AI_VALUE2(Unit*, "find target", "supremus") &&
-            supremusPhaseTimer.erase(instanceId) > 0)
+            supremusPhaseTimer.Lock()->erase(instanceId) > 0)
         {
             erased = true;
         }
         if (!AI_VALUE2(Unit*, "find target", "ashtongue channeler") &&
-            hasReachedAkamaChannelerPosition.erase(guid) > 0)
+            hasReachedAkamaChannelerPosition.Lock()->erase(guid) > 0)
         {
             erased = true;
         }
         if (!AI_VALUE2(Unit*, "find target", "gurtogg bloodboil") &&
-            gurtoggPhaseTimer.erase(instanceId) > 0)
+            gurtoggPhaseTimer.Lock()->erase(instanceId) > 0)
         {
             erased = true;
         }
@@ -486,8 +486,8 @@ bool SupremusManagePhaseTimerAction::Execute(Event /*event*/)
     if (!supremus)
         return false;
 
-    supremusPhaseTimer.try_emplace(
-        supremus->GetMap()->GetInstanceId(), std::time(nullptr));
+    uint32 const instanceId = supremus->GetMap()->GetInstanceId();
+    supremusPhaseTimer.Lock()->try_emplace(instanceId, std::time(nullptr));
 
     return false;
 }
@@ -496,7 +496,7 @@ bool SupremusManagePhaseTimerAction::Execute(Event /*event*/)
 
 bool ShadeOfAkamaMeleeDpsPrioritizeChannelersAction::Execute(Event /*event*/)
 {
-    if (!hasReachedAkamaChannelerPosition.count(bot->GetGUID()))
+    if (!hasReachedAkamaChannelerPosition.Lock()->count(bot->GetGUID()))
     {
         Position const& position = AKAMA_CHANNELER_POSITION;
         if (bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY()) > 2.0f)
@@ -507,7 +507,7 @@ bool ShadeOfAkamaMeleeDpsPrioritizeChannelersAction::Execute(Event /*event*/)
         }
         else
         {
-            hasReachedAkamaChannelerPosition.insert(bot->GetGUID());
+            hasReachedAkamaChannelerPosition.Lock()->insert(bot->GetGUID());
         }
     }
 
@@ -950,12 +950,11 @@ bool GurtoggBloodboilManagePhaseTimerAction::Execute(Event /*event*/)
 
     if (gurtogg->HasAura(static_cast<uint32>(BlackTempleSpells::SPELL_BOSS_FEL_RAGE)))
     {
-        return gurtoggPhaseTimer.erase(instanceId) > 0;
+        return gurtoggPhaseTimer.Lock()->erase(instanceId) > 0;
     }
     else
     {
-        auto [it, inserted] = gurtoggPhaseTimer.try_emplace(instanceId, now);
-        return inserted;
+        return gurtoggPhaseTimer.Lock()->try_emplace(instanceId, now).second;
     }
 }
 
@@ -1186,9 +1185,8 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
     if (playerVictim && PlayerbotAI::IsTank(playerVictim))
     {
         const ObjectGuid guid = bot->GetGUID();
-        auto it = shahrazTankStep.try_emplace(
-            guid, TankPositionState::MovingToTransition).first;
-        TankPositionState state = it->second;
+        TankPositionState state = shahrazTankStep.Lock()->try_emplace(
+            guid, TankPositionState::MovingToTransition).first->second;
 
         constexpr float maxDistance = 0.5f;
         Position const& position = state == TankPositionState::MovingToTransition ?
@@ -1204,14 +1202,14 @@ bool MotherShahrazTanksPositionBossUnderPillarAction::Execute(Event /*event*/)
         }
 
         if (state == TankPositionState::MovingToTransition && distToPosition <= maxDistance)
-            shahrazTankStep[guid] = TankPositionState::MovingToFinal;
+            (*shahrazTankStep.Lock())[guid] = TankPositionState::MovingToFinal;
 
         if (state != TankPositionState::MovingToTransition && distToPosition <= maxDistance)
         {
             const float orientation = atan2(shahraz->GetPositionY() - bot->GetPositionY(),
                                             shahraz->GetPositionX() - bot->GetPositionX());
             bot->SetFacingTo(orientation);
-            shahrazTankStep[guid] = TankPositionState::Positioned;
+            (*shahrazTankStep.Lock())[guid] = TankPositionState::Positioned;
         }
     }
 
@@ -1466,7 +1464,7 @@ bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
         return Attack(gathios);
 
     const ObjectGuid guid = bot->GetGUID();
-    uint8 index = gathiosTankStep.count(guid) ? gathiosTankStep[guid] : 0;
+    uint8 index = FindShared(gathiosTankStep, guid).value_or(0);
 
     Position const& position = GATHIOS_TANK_POSITIONS[index];
 
@@ -1478,7 +1476,7 @@ bool IllidariCouncilMainTankPositionGathiosAction::Execute(Event /*event*/)
         if (distToPosition <= maxDistance && HasDangerousCouncilAura(bot))
         {
             index = (index + 1) % 4;
-            gathiosTankStep[guid] = index;
+            (*gathiosTankStep.Lock())[guid] = index;
             Position const& newPosition = GATHIOS_TANK_POSITIONS[index];
             const float newDistToPosition = bot->GetExactDist2d(newPosition);
             if (newDistToPosition > maxDistance)
@@ -1641,7 +1639,7 @@ bool IllidariCouncilPositionMageTankHealerAction::Execute(Event /*event*/)
         return false;
 
     const ObjectGuid guid = bot->GetGUID();
-    uint8 index = zerevorHealStep.count(guid) ? zerevorHealStep[guid] : 0;
+    uint8 index = FindShared(zerevorHealStep, guid).value_or(0);
 
     Position const& position = ZEREVOR_HEALER_POSITIONS[index];
 
@@ -1651,7 +1649,7 @@ bool IllidariCouncilPositionMageTankHealerAction::Execute(Event /*event*/)
     if (distToPosition <= maxDistance && HasDangerousCouncilAura(bot))
     {
         index = (index + 1) % 2;
-        zerevorHealStep[guid] = index;
+        (*zerevorHealStep.Lock())[guid] = index;
         Position const& newPosition = ZEREVOR_HEALER_POSITIONS[index];
         const float newDistToPosition = bot->GetExactDist2d(newPosition);
         if (newDistToPosition > maxDistance)
@@ -1771,8 +1769,8 @@ bool IllidariCouncilManageDpsTimerAction::Execute(Event /*event*/)
 {
     if (Unit* gathios = AI_VALUE2(Unit*, "find target", "gathios the shatterer"))
     {
-        return councilDpsWaitTimer.try_emplace(
-            gathios->GetMap()->GetInstanceId(), std::time(nullptr)).second;
+        uint32 const instanceId = gathios->GetMap()->GetInstanceId();
+        return councilDpsWaitTimer.Lock()->try_emplace(instanceId, std::time(nullptr)).second;
     }
 
     return false;
@@ -1921,14 +1919,14 @@ bool IllidanStormrageMainTankRepositionBossAction::Execute(Event /*event*/)
     }
     else
     {
-        illidanShadowTrapGuid.erase(bot->GetGUID());
-        illidanShadowTrapDestination.erase(bot->GetGUID());
+        illidanShadowTrapGuid.Lock()->erase(bot->GetGUID());
+        illidanShadowTrapDestination.Lock()->erase(bot->GetGUID());
     }
 
     if (illidan->GetVictim() != bot)
     {
-        illidanShadowTrapGuid.erase(bot->GetGUID());
-        illidanShadowTrapDestination.erase(bot->GetGUID());
+        illidanShadowTrapGuid.Lock()->erase(bot->GetGUID());
+        illidanShadowTrapDestination.Lock()->erase(bot->GetGUID());
         return false;
     }
 
@@ -1967,13 +1965,13 @@ bool IllidanStormrageMainTankRepositionBossAction::MoveToShadowTrap(GameObject* 
     ObjectGuid const trapGuid = trap->GetGUID();
     Position target;
 
-    auto const cachedTrapIt = illidanShadowTrapGuid.find(botGuid);
-    auto const cachedDestinationIt = illidanShadowTrapDestination.find(botGuid);
-    if (cachedTrapIt != illidanShadowTrapGuid.end() &&
-        cachedDestinationIt != illidanShadowTrapDestination.end() &&
-        cachedTrapIt->second == trapGuid)
+    std::optional<Position> cachedDestination;
+    if (FindShared(illidanShadowTrapGuid, botGuid) == trapGuid)
+        cachedDestination = FindShared(illidanShadowTrapDestination, botGuid);
+
+    if (cachedDestination)
     {
-        target = cachedDestinationIt->second;
+        target = *cachedDestination;
     }
     else
     {
@@ -1992,8 +1990,8 @@ bool IllidanStormrageMainTankRepositionBossAction::MoveToShadowTrap(GameObject* 
         const float targetY = trapY + (dy / distToTrap) * distBeyondTrap;
 
         target = Position(targetX, targetY, trap->GetPositionZ());
-        illidanShadowTrapGuid[botGuid] = trapGuid;
-        illidanShadowTrapDestination[botGuid] = target;
+        (*illidanShadowTrapGuid.Lock())[botGuid] = trapGuid;
+        (*illidanShadowTrapDestination.Lock())[botGuid] = target;
     }
 
     const float targetDist = bot->GetExactDist2d(target);
@@ -2387,7 +2385,9 @@ bool IllidanStormrageAssistTanksHandleFlamesOfAzzinothAction::RepositionToAvoidB
     if (!waypoints)
         return false;
 
-    size_t& waypointIndex = flameTankWaypointIndex[bot->GetGUID()];
+    // Only this bot reads or changes its own entry, and map nodes do not move, so the reference stays valid after
+    // the lock is released
+    size_t& waypointIndex = (*flameTankWaypointIndex.Lock())[bot->GetGUID()];
     Position const& target = (*waypoints)[waypointIndex];
 
     auto const& npcs =
@@ -2932,32 +2932,36 @@ bool IllidanStormrageManageDpsTimerAndRtiAction::Execute(Event /*event*/)
     bool updated = false;
     const int phase = GetIllidanPhase(illidan);
     int lastPhase = -1;
-    if (auto const it = illidanLastPhase.find(instanceId); it != illidanLastPhase.end())
-        lastPhase = it->second;
+    {
+        auto lastPhases = illidanLastPhase.Lock();
+        if (auto const it = lastPhases->find(instanceId); it != lastPhases->end())
+            lastPhase = it->second;
+        (*lastPhases)[instanceId] = phase;
+    }
     const bool phaseChanged = lastPhase != phase;
-    illidanLastPhase[instanceId] = phase;
 
     if (phaseChanged)
     {
         if (phase == 1 || phase == 3 || phase == 4 || phase == 5)
         {
-            illidanBossDpsWaitTimer[instanceId] = now;
+            (*illidanBossDpsWaitTimer.Lock())[instanceId] = now;
             updated = true;
         }
         else if (phase == 2)
         {
-            if (illidanBossDpsWaitTimer.erase(instanceId) > 0)
+            if (illidanBossDpsWaitTimer.Lock()->erase(instanceId) > 0)
                 updated = true;
         }
 
-        if (phase != 2 && illidanFlameDpsWaitTimer.erase(instanceId) > 0)
+        if (phase != 2 && illidanFlameDpsWaitTimer.Lock()->erase(instanceId) > 0)
             updated = true;
     }
 
     if (phase == 2)
     {
-        if (eastFlameGuid.find(instanceId) == eastFlameGuid.end() &&
-            westFlameGuid.find(instanceId) == westFlameGuid.end())
+        bool const eastFlameKnown = eastFlameGuid.Lock()->count(instanceId) > 0;
+        bool const westFlameKnown = westFlameGuid.Lock()->count(instanceId) > 0;
+        if (!eastFlameKnown && !westFlameKnown)
         {
             std::list<Creature*> creatureList;
             constexpr float searchRadius = 50.0f;
@@ -2980,16 +2984,16 @@ bool IllidanStormrageManageDpsTimerAndRtiAction::Execute(Event /*event*/)
 
                 if (eastDist0 < eastDist1)
                 {
-                    eastFlameGuid[instanceId] = flames[0]->GetGUID();
-                    westFlameGuid[instanceId] = flames[1]->GetGUID();
+                    (*eastFlameGuid.Lock())[instanceId] = flames[0]->GetGUID();
+                    (*westFlameGuid.Lock())[instanceId] = flames[1]->GetGUID();
                 }
                 else
                 {
-                    eastFlameGuid[instanceId] = flames[1]->GetGUID();
-                    westFlameGuid[instanceId] = flames[0]->GetGUID();
+                    (*eastFlameGuid.Lock())[instanceId] = flames[1]->GetGUID();
+                    (*westFlameGuid.Lock())[instanceId] = flames[0]->GetGUID();
                 }
 
-                illidanFlameDpsWaitTimer[instanceId] = now;
+                (*illidanFlameDpsWaitTimer.Lock())[instanceId] = now;
 
                 updated = true;
             }
@@ -2997,9 +3001,9 @@ bool IllidanStormrageManageDpsTimerAndRtiAction::Execute(Event /*event*/)
     }
     else
     {
-        if (eastFlameGuid.erase(instanceId) > 0)
+        if (eastFlameGuid.Lock()->erase(instanceId) > 0)
             updated = true;
-        if (westFlameGuid.erase(instanceId) > 0)
+        if (westFlameGuid.Lock()->erase(instanceId) > 0)
             updated = true;
     }
 

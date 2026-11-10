@@ -10,9 +10,9 @@
 #include "GameObject.h"
 #include "Map.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <list>
-#include <mutex>
 
 using namespace EncounterHelpers;
 
@@ -22,8 +22,10 @@ namespace MagHelpers
 namespace
 {
 
-std::mutex magStateMutex;
-std::unordered_map<uint32, MagInstanceState> magStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, MagInstanceState>> magStates;
 
 }
 
@@ -217,22 +219,22 @@ bool IsPositionInActiveConflagration(PlayerbotAI* botAI, float x, float y)
 
 MagInstanceState& MagState(uint32 instanceId)
 {
-    std::lock_guard lock(magStateMutex);
-    return magStates[instanceId];
+    auto states = magStates.Lock();
+    return (*states)[instanceId];
 }
 
 bool MagResetInstance(uint32 instanceId)
 {
-    std::lock_guard lock(magStateMutex);
-    auto it = magStates.find(instanceId);
-    if (it == magStates.end())
+    auto states = magStates.Lock();
+    auto it = states->find(instanceId);
+    if (it == states->end())
         return false;
 
     MagInstanceState const& state = it->second;
     bool const wasSet = state.magDpsHoldTimer || state.blastNovaTimer || state.lastBlastNovaState ||
         state.ceilingCollapseApplied || !state.botToCubeAssignments.empty();
 
-    magStates.erase(it);
+    states->erase(it);
     return wasSet;
 }
 

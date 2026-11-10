@@ -7,6 +7,7 @@
 #include "TKHelpers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include "TKKaelthasBossAI.h"
 #include <limits>
 #include <list>
@@ -21,8 +22,10 @@ namespace TkHelpers
 namespace
 {
 
-std::mutex tkStateMutex;
-std::unordered_map<uint32, TkInstanceState> tkStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, TkInstanceState>> tkStates;
 
 }
 
@@ -555,22 +558,22 @@ Creature* GetPhoenixEgg(Player* bot)
 
 TkInstanceState& TkState(uint32 instanceId)
 {
-    std::lock_guard lock(tkStateMutex);
-    return tkStates[instanceId];
+    auto states = tkStates.Lock();
+    return (*states)[instanceId];
 }
 
 TkInstanceState* FindTkState(uint32 instanceId)
 {
-    std::lock_guard lock(tkStateMutex);
-    auto it = tkStates.find(instanceId);
-    return it != tkStates.end() ? &it->second : nullptr;
+    auto states = tkStates.Lock();
+    auto it = states->find(instanceId);
+    return it != states->end() ? &it->second : nullptr;
 }
 
 bool TkResetInstance(uint32 instanceId)
 {
-    std::lock_guard lock(tkStateMutex);
-    auto it = tkStates.find(instanceId);
-    if (it == tkStates.end())
+    auto states = tkStates.Lock();
+    auto it = states->find(instanceId);
+    if (it == states->end())
         return false;
 
     TkInstanceState& state = it->second;

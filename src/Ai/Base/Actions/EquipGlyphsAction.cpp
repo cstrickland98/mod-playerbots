@@ -17,53 +17,54 @@
 
 namespace
 {
-    // itemId -> GlyphInfo
-    std::unordered_map<uint32, EquipGlyphsAction::GlyphInfo> s_GlyphCache;
-}
-
-void EquipGlyphsAction::BuildGlyphCache()
-{
-    if (!s_GlyphCache.empty())
-        return;
-
-    ItemTemplateContainer const* store = sObjectMgr->GetItemTemplateStore();
-
-    for (auto const& kv : *store)
+    // itemId -> GlyphInfo for every glyph item template
+    std::unordered_map<uint32, EquipGlyphsAction::GlyphInfo> BuildGlyphCache()
     {
-        uint32 itemId = kv.first;
-        ItemTemplate const* proto = &kv.second;
-        if (!proto || proto->Class != ITEM_CLASS_GLYPH)
-            continue;
+        std::unordered_map<uint32, EquipGlyphsAction::GlyphInfo> cache;
+        ItemTemplateContainer const* store = sObjectMgr->GetItemTemplateStore();
 
-        // inspect item spell
-        for (uint32 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
+        for (auto const& kv : *store)
         {
-            uint32 spellId = proto->Spells[i].SpellId;
-            if (!spellId) continue;
+            uint32 itemId = kv.first;
+            ItemTemplate const* proto = &kv.second;
+            if (!proto || proto->Class != ITEM_CLASS_GLYPH)
+                continue;
 
-            SpellInfo const* si = sSpellMgr->GetSpellInfo(spellId);
-            if (!si)         continue;
-
-            for (uint8 eff = 0; eff <= EFFECT_2; ++eff)
+            // inspect item spell
+            for (uint32 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
             {
-                if (si->Effects[eff].Effect != SPELL_EFFECT_APPLY_GLYPH)
-                    continue;
+                uint32 spellId = proto->Spells[i].SpellId;
+                if (!spellId) continue;
 
-                uint32 glyphId = si->Effects[eff].MiscValue;
-                if (!glyphId) continue;
+                SpellInfo const* si = sSpellMgr->GetSpellInfo(spellId);
+                if (!si)         continue;
 
-                if (auto const* gp = sGlyphPropertiesStore.LookupEntry(glyphId))
-                    s_GlyphCache[itemId] = {gp, proto};
+                for (uint8 eff = 0; eff <= EFFECT_2; ++eff)
+                {
+                    if (si->Effects[eff].Effect != SPELL_EFFECT_APPLY_GLYPH)
+                        continue;
+
+                    uint32 glyphId = si->Effects[eff].MiscValue;
+                    if (!glyphId) continue;
+
+                    if (auto const* gp = sGlyphPropertiesStore.LookupEntry(glyphId))
+                        cache[itemId] = {gp, proto};
+                }
             }
         }
+
+        return cache;
     }
 }
 
 EquipGlyphsAction::GlyphInfo const* EquipGlyphsAction::GetGlyphInfo(uint32 itemId)
 {
-    BuildGlyphCache();
-    auto it = s_GlyphCache.find(itemId);
-    return (it == s_GlyphCache.end()) ? nullptr : &it->second;
+    // Built by the first bot that needs it; bots on other map threads wait for that (static initialisation is
+    // thread-safe) and only read it afterwards
+    static std::unordered_map<uint32, GlyphInfo> const glyphCache = BuildGlyphCache();
+
+    auto it = glyphCache.find(itemId);
+    return (it == glyphCache.end()) ? nullptr : &it->second;
 }
 
 /// -----------------------------------------------------------------

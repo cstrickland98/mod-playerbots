@@ -413,8 +413,8 @@ float IllidariCouncilWaitForDpsMultiplier::GetValue(Action* action)
     const time_t now = std::time(nullptr);
     constexpr uint8 dpsWaitSeconds = 5;
 
-    auto it = councilDpsWaitTimer.find(gathios->GetMap()->GetInstanceId());
-    if (it == councilDpsWaitTimer.end() || (now - it->second) >= dpsWaitSeconds)
+    std::optional<time_t> const waitStart = FindShared(councilDpsWaitTimer, gathios->GetMap()->GetInstanceId());
+    if (!waitStart || (now - *waitStart) >= dpsWaitSeconds)
         return 1.0f;
 
     if (dynamic_cast<AttackAction*>(action) ||
@@ -623,10 +623,10 @@ float IllidanStormrageWaitForDpsMultiplier::GetValue(Action* action)
         !PlayerbotAI::IsMainTank(bot))
     {
         constexpr uint8 humanoidPhaseDpsWaitSeconds = 3;
-        auto it = illidanBossDpsWaitTimer.find(instanceId);
+        std::optional<time_t> const waitStart = FindShared(illidanBossDpsWaitTimer, instanceId);
 
-        if ((it == illidanBossDpsWaitTimer.end() ||
-             (now - it->second) < humanoidPhaseDpsWaitSeconds) &&
+        if ((!waitStart ||
+             (now - *waitStart) < humanoidPhaseDpsWaitSeconds) &&
               (dynamic_cast<AttackAction*>(action) ||
                (dynamic_cast<CastSpellAction*>(action) &&
                 !dynamic_cast<CastHealingSpellAction*>(action))))
@@ -638,10 +638,10 @@ float IllidanStormrageWaitForDpsMultiplier::GetValue(Action* action)
     if (phase == 4 && GetIllidanWarlockTank(bot) != bot)
     {
         constexpr uint8 demonPhaseDpsWaitSeconds = 8;
-        auto it = illidanBossDpsWaitTimer.find(instanceId);
+        std::optional<time_t> const waitStart = FindShared(illidanBossDpsWaitTimer, instanceId);
 
-        if ((it == illidanBossDpsWaitTimer.end() ||
-             (now - it->second) < demonPhaseDpsWaitSeconds) &&
+        if ((!waitStart ||
+             (now - *waitStart) < demonPhaseDpsWaitSeconds) &&
               (dynamic_cast<AttackAction*>(action) ||
                (dynamic_cast<CastSpellAction*>(action) &&
                 !dynamic_cast<CastHealingSpellAction*>(action))))
@@ -655,10 +655,10 @@ float IllidanStormrageWaitForDpsMultiplier::GetValue(Action* action)
         !PlayerbotAI::IsAssistTankOfIndex(bot, 1, true))
     {
         constexpr uint8 flamePhaseDpsWaitSeconds = 6;
-        auto it = illidanFlameDpsWaitTimer.find(instanceId);
+        std::optional<time_t> const waitStart = FindShared(illidanFlameDpsWaitTimer, instanceId);
 
-        if ((it == illidanFlameDpsWaitTimer.end() ||
-             (now - it->second) < flamePhaseDpsWaitSeconds) &&
+        if ((!waitStart ||
+             (now - *waitStart) < flamePhaseDpsWaitSeconds) &&
               (dynamic_cast<AttackAction*>(action) ||
                (dynamic_cast<CastSpellAction*>(action) &&
                 !dynamic_cast<CastHealingSpellAction*>(action))))

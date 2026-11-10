@@ -41,7 +41,6 @@
 #include "Trainer.h"
 #include "World.h"
 #include <array>
-#include <mutex>
 #include <set>
 #include <tuple>
 #include <unordered_set>
@@ -106,9 +105,8 @@ std::list<uint32> PlayerbotFactory::classQuestIds;
 std::list<uint32> PlayerbotFactory::specialQuestIds;
 std::vector<uint32> PlayerbotFactory::enchantSpellIdCache;
 std::vector<uint32> PlayerbotFactory::enchantGemIdCache;
-std::unordered_map<uint32, std::vector<PlayerbotFactory::TrainerSpellIndexes>> PlayerbotFactory::trainerSpellCache;
-// bots level up on every map thread; an entry is never changed once inserted
-static std::mutex trainerSpellCacheLock;
+Acore::Synchronized<std::unordered_map<uint32, std::vector<PlayerbotFactory::TrainerSpellIndexes>>>
+    PlayerbotFactory::trainerSpellCache;
 std::vector<uint32> PlayerbotFactory::ccBreakTrinketCache;
 
 namespace
@@ -3657,18 +3655,18 @@ std::vector<PlayerbotFactory::TrainerSpellIndexes> PlayerbotFactory::BuildTraine
 void PlayerbotFactory::InitAvailableSpells()
 {
     std::vector<TrainerSpellIndexes> const* cached = nullptr;
+    uint8 const botClass = bot->getClass();
     {
-        std::lock_guard<std::mutex> lock(trainerSpellCacheLock);
-        auto const itr = trainerSpellCache.find(bot->getClass());
-        if (itr != trainerSpellCache.end())
+        auto const caches = trainerSpellCache.Lock();
+        auto const itr = caches->find(botClass);
+        if (itr != caches->end())
             cached = &itr->second;
     }
 
     if (!cached)
     {
         std::vector<TrainerSpellIndexes> built = BuildTrainerSpellCache();
-        std::lock_guard<std::mutex> lock(trainerSpellCacheLock);
-        cached = &trainerSpellCache.emplace(bot->getClass(), std::move(built)).first->second;
+        cached = &trainerSpellCache.Lock()->emplace(botClass, std::move(built)).first->second;
     }
 
     std::vector<TrainerSpellIndexes> const& cache = *cached;

@@ -29,7 +29,7 @@ bool IsSafePosition(float x, float y, std::vector<Unit*> const& hazards, float h
 
 // Attumen the Huntsman
 
-std::unordered_map<uint32, time_t> attumenDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> attumenDpsWaitTimer;
 
 Unit* GetAttumenMounted(Player* bot)
 {
@@ -78,10 +78,10 @@ bool IsFlameWreathActive(Player* bot)
 
 // Netherspite
 
-std::unordered_map<uint32, time_t> netherspiteDpsWaitTimer;
-std::unordered_map<uint32, ObjectGuid> currentRedBlocker;
-std::unordered_map<uint32, ObjectGuid> currentGreenBlocker;
-std::unordered_map<uint32, ObjectGuid> currentBlueBlocker;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> netherspiteDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<uint32, ObjectGuid>> currentRedBlocker;
+Acore::Synchronized<std::unordered_map<uint32, ObjectGuid>> currentGreenBlocker;
+Acore::Synchronized<std::unordered_map<uint32, ObjectGuid>> currentBlueBlocker;
 
 bool IsBanishPhase(Unit* netherspite)
 {
@@ -215,7 +215,9 @@ std::tuple<Player*, Player*, Player*> GetCurrentBeamBlockers(Player* bot)
     auto redBlockers = GetRedBlockers(bot);
     if (!redBlockers.empty())
     {
-        ObjectGuid& redGuid = currentRedBlocker[instanceId];
+        // Only this instance's bots use its entry, and they run on one thread; map nodes do not move, so the
+        // reference stays valid after the lock is released
+        ObjectGuid& redGuid = (*currentRedBlocker.Lock())[instanceId];
         auto const it = std::find_if(redBlockers.begin(), redBlockers.end(), [&redGuid](Player* player)
         {
             return player && player->GetGUID() == redGuid;
@@ -237,7 +239,7 @@ std::tuple<Player*, Player*, Player*> GetCurrentBeamBlockers(Player* bot)
     auto greenBlockers = GetGreenBlockers(bot);
     if (!greenBlockers.empty())
     {
-        ObjectGuid& greenGuid = currentGreenBlocker[instanceId];
+        ObjectGuid& greenGuid = (*currentGreenBlocker.Lock())[instanceId];
         auto const it = std::find_if(greenBlockers.begin(), greenBlockers.end(), [&greenGuid](Player* player)
         {
             return player && player->GetGUID() == greenGuid;
@@ -259,7 +261,7 @@ std::tuple<Player*, Player*, Player*> GetCurrentBeamBlockers(Player* bot)
     auto blueBlockers = GetBlueBlockers(bot);
     if (!blueBlockers.empty())
     {
-        ObjectGuid& blueGuid = currentBlueBlocker[instanceId];
+        ObjectGuid& blueGuid = (*currentBlueBlocker.Lock())[instanceId];
         auto const it = std::find_if(blueBlockers.begin(), blueBlockers.end(), [&blueGuid](Player* player)
         {
             return player && player->GetGUID() == blueGuid;
@@ -457,7 +459,7 @@ bool TryFindSafePositionWithSafePath(
 
 // Nightbane
 
-std::unordered_map<uint32, time_t> nightbaneDpsWaitTimer;
-std::unordered_map<uint32, time_t> nightbaneFlightPhaseStartTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> nightbaneDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> nightbaneFlightPhaseStartTimer;
 
 }

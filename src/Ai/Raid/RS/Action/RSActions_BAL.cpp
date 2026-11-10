@@ -8,10 +8,12 @@
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
 #include "RSActions.h"
+#include "Synchronized.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <map>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -49,17 +51,26 @@ namespace
         bool reached = false;
     };
 
-    std::map<std::pair<uint32, ObjectGuid>, MarkInfo> gMarkedAnchors;
+    // Branded bots per instance. The outer map is shared by instances updating on different map threads, so it is
+    // locked; an instance's own anchors are used only by that instance, which updates on one thread, and map nodes do
+    // not move, so the reference stays valid after the lock is released.
+    Acore::Synchronized<std::unordered_map<uint32, std::map<ObjectGuid, MarkInfo>>> gMarkedAnchors;
+
+    std::map<ObjectGuid, MarkInfo>& MarkedAnchors(uint32 instanceId)
+    {
+        return (*gMarkedAnchors.Lock())[instanceId];
+    }
 
     MarkInfo* GetMarkInfo(uint32 instanceId, ObjectGuid guid)
     {
-        auto it = gMarkedAnchors.find(std::make_pair(instanceId, guid));
-        return it != gMarkedAnchors.end() ? &it->second : nullptr;
+        std::map<ObjectGuid, MarkInfo>& anchors = MarkedAnchors(instanceId);
+        auto it = anchors.find(guid);
+        return it != anchors.end() ? &it->second : nullptr;
     }
 
     void EnsureMarkedAnchor(uint32 instanceId, ObjectGuid guid)
     {
-        gMarkedAnchors.emplace(std::make_pair(instanceId, guid), MarkInfo{});
+        MarkedAnchors(instanceId).emplace(guid, MarkInfo{});
     }
 }
 
@@ -70,16 +81,14 @@ bool RsBaltharusBrandAction::Execute(Event )
 
     uint32 const instanceId = bot->GetInstanceId();
 
-    for (auto it = gMarkedAnchors.begin(); it != gMarkedAnchors.end();)
+    std::map<ObjectGuid, MarkInfo>& anchors = MarkedAnchors(instanceId);
+    for (auto it = anchors.begin(); it != anchors.end();)
     {
-        if (it->first.first == instanceId)
+        Player* owner = ObjectAccessor::FindPlayer(it->first);
+        if (!owner || !owner->HasAura(SPELL_ENERVATING_BRAND))
         {
-            Player* owner = ObjectAccessor::FindPlayer(it->first.second);
-            if (!owner || !owner->HasAura(SPELL_ENERVATING_BRAND))
-            {
-                it = gMarkedAnchors.erase(it);
-                continue;
-            }
+            it = anchors.erase(it);
+            continue;
         }
         ++it;
     }
@@ -204,10 +213,10 @@ bool RsBaltharusBrandAction::Execute(Event )
             if (myMark)
             {
                 bool tooCloseToOtherMarked = false;
-                for (auto const& entry : gMarkedAnchors)
+                for (auto const& entry : MarkedAnchors(instanceId))
                 {
 
-                    if (entry.first.first != instanceId || entry.first.second == bot->GetGUID())
+                    if (entry.first == bot->GetGUID())
                         continue;
                     MarkInfo const& other = entry.second;
                     if (!other.hasDest)

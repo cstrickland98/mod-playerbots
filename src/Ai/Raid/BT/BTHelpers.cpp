@@ -17,7 +17,7 @@ namespace BlackTempleHelpers
 const Position NAJENTUS_TANK_POSITION = { 438.515f, 772.436f, 11.931f };
 
 // Supremus
-std::unordered_map<uint32, time_t> supremusPhaseTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> supremusPhaseTimer;
 
 bool HasSupremusVolcanoNearby(PlayerbotAI*, Player* bot)
 {
@@ -39,7 +39,7 @@ bool HasSupremusVolcanoNearby(PlayerbotAI*, Player* bot)
 // Shade of Akama
 const Position AKAMA_CHANNELER_POSITION = { 467.851f, 401.622f, 118.538f };
 
-std::unordered_set<ObjectGuid> hasReachedAkamaChannelerPosition;
+Acore::Synchronized<std::unordered_set<ObjectGuid>> hasReachedAkamaChannelerPosition;
 
 // Teron Gorefiend
 const Position GOREFIEND_TANK_POSITION  = { 597.653f, 402.284f, 187.090f };
@@ -50,7 +50,7 @@ const Position GURTOGG_TANK_POSITION    = { 735.987f, 272.451f, 063.554f };
 const Position GURTOGG_RANGED_POSITION  = { 762.265f, 277.183f, 063.781f };
 const Position GURTOGG_SOAKER_POSITION  = { 769.348f, 280.116f, 063.780f };
 
-std::unordered_map<uint32, time_t> gurtoggPhaseTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> gurtoggPhaseTimer;
 
 std::vector<std::vector<Player*>> GetGurtoggRangedRotationGroups(Player* bot)
 {
@@ -90,12 +90,12 @@ int GetGurtoggActiveRotationGroup(Unit* gurtogg)
     if (!gurtogg)
         return -1;
 
-    auto it = gurtoggPhaseTimer.find(gurtogg->GetMap()->GetInstanceId());
-    if (it == gurtoggPhaseTimer.end())
+    std::optional<time_t> const phaseStart = FindShared(gurtoggPhaseTimer, gurtogg->GetMap()->GetInstanceId());
+    if (!phaseStart)
         return -1;
 
     const time_t now = std::time(nullptr);
-    const time_t elapsed = now - it->second;
+    const time_t elapsed = now - *phaseStart;
     const int groupIndex = (elapsed % 30) / 10; // 3 groups, swapping every 10 seconds
 
     return groupIndex;
@@ -105,7 +105,7 @@ int GetGurtoggActiveRotationGroup(Unit* gurtogg)
 const Position SHAHRAZ_TANK_POSITION       = { 960.438f, 178.989f, 192.826f };
 const Position SHAHRAZ_TRANSITION_POSITION = { 951.327f, 179.550f, 192.550f };
 const Position SHAHRAZ_RANGED_POSITION     = { 935.267f, 175.459f, 192.821f };
-std::unordered_map<ObjectGuid, TankPositionState> shahrazTankStep;
+Acore::Synchronized<std::unordered_map<ObjectGuid, TankPositionState>> shahrazTankStep;
 
 TankPositionState GetShahrazTankPositionState(Player* bot)
 {
@@ -113,11 +113,7 @@ TankPositionState GetShahrazTankPositionState(Player* bot)
     if (!mainTank)
         return TankPositionState::Unknown;
 
-    auto it = shahrazTankStep.find(mainTank->GetGUID());
-    if (it != shahrazTankStep.end())
-        return it->second;
-
-    return TankPositionState::Unknown;
+    return FindShared(shahrazTankStep, mainTank->GetGUID()).value_or(TankPositionState::Unknown);
 }
 
 // Illidari Council
@@ -134,9 +130,9 @@ const std::array<Position, 2> ZEREVOR_HEALER_POSITIONS = {{
 }};
 const Position MALANDE_TANK_POSITION = { 690.590f, 299.790f, 277.443f };
 
-std::unordered_map<uint32, time_t> councilDpsWaitTimer;
-std::unordered_map<ObjectGuid, uint8> gathiosTankStep;
-std::unordered_map<ObjectGuid, uint8> zerevorHealStep;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> councilDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<ObjectGuid, uint8>> gathiosTankStep;
+Acore::Synchronized<std::unordered_map<ObjectGuid, uint8>> zerevorHealStep;
 
 // (1) First priority is an assistant Mage (real player or bot)
 // (2) If no assistant Mage, then look for any Mage bot
@@ -218,14 +214,14 @@ const std::array<Position, 7> W_GLAIVE_TANK_POSITIONS = {{
     { 690.889f, 324.277f, 354.204f }
 }};
 
-std::unordered_map<ObjectGuid, size_t> flameTankWaypointIndex;
-std::unordered_map<ObjectGuid, ObjectGuid> illidanShadowTrapGuid;
-std::unordered_map<ObjectGuid, Position> illidanShadowTrapDestination;
-std::unordered_map<uint32, int> illidanLastPhase;
-std::unordered_map<uint32, time_t> illidanBossDpsWaitTimer;
-std::unordered_map<uint32, time_t> illidanFlameDpsWaitTimer;
-std::unordered_map<uint32, ObjectGuid> eastFlameGuid;
-std::unordered_map<uint32, ObjectGuid> westFlameGuid;
+Acore::Synchronized<std::unordered_map<ObjectGuid, size_t>> flameTankWaypointIndex;
+Acore::Synchronized<std::unordered_map<ObjectGuid, ObjectGuid>> illidanShadowTrapGuid;
+Acore::Synchronized<std::unordered_map<ObjectGuid, Position>> illidanShadowTrapDestination;
+Acore::Synchronized<std::unordered_map<uint32, int>> illidanLastPhase;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> illidanBossDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<uint32, time_t>> illidanFlameDpsWaitTimer;
+Acore::Synchronized<std::unordered_map<uint32, ObjectGuid>> eastFlameGuid;
+Acore::Synchronized<std::unordered_map<uint32, ObjectGuid>> westFlameGuid;
 
 int GetIllidanPhase(Unit* illidan)
 {
@@ -299,18 +295,18 @@ std::pair<Unit*, Unit*> GetFlamesOfAzzinoth(Player* bot)
 
     const uint32 instanceId = bot->GetMap()->GetInstanceId();
 
-    if (eastFlameGuid.find(instanceId) != eastFlameGuid.end())
+    if (std::optional<ObjectGuid> const guid = FindShared(eastFlameGuid, instanceId))
     {
-        if (Unit* unit = ObjectAccessor::GetUnit(*bot, eastFlameGuid[instanceId]))
+        if (Unit* unit = ObjectAccessor::GetUnit(*bot, *guid))
         {
             if (unit->IsAlive())
                 eastFlame = unit;
         }
     }
 
-    if (westFlameGuid.find(instanceId) != westFlameGuid.end())
+    if (std::optional<ObjectGuid> const guid = FindShared(westFlameGuid, instanceId))
     {
-        if (Unit* unit = ObjectAccessor::GetUnit(*bot, westFlameGuid[instanceId]))
+        if (Unit* unit = ObjectAccessor::GetUnit(*bot, *guid))
         {
             if (unit->IsAlive())
                 westFlame = unit;

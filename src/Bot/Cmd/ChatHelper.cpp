@@ -545,7 +545,7 @@ std::string const ChatHelper::FormatQItem(uint32 itemId)
 ChatMsg ChatHelper::parseChat(std::string const text)
 {
     if (chats.find(text) != chats.end())
-        return chats[text];
+        return chats.at(text);
 
     return CHAT_MSG_SYSTEM;
 }
@@ -631,7 +631,7 @@ uint32 ChatHelper::parseItemQuality(std::string const text)
     if (itemQualities.find(text) == itemQualities.end())
         return MAX_ITEM_QUALITY;
 
-    return itemQualities[text];
+    return itemQualities.at(text);
 }
 
 std::string const ChatHelper::FormatItemQuality(uint32 quality)
@@ -671,21 +671,21 @@ bool ChatHelper::parseItemClass(std::string const text, uint32* itemClass, uint3
     if (consumableSubClasses.find(text) != consumableSubClasses.end())
     {
         *itemClass = ITEM_CLASS_CONSUMABLE;
-        *itemSubClass = consumableSubClasses[text];
+        *itemSubClass = consumableSubClasses.at(text);
         return true;
     }
 
     if (tradeSubClasses.find(text) != tradeSubClasses.end())
     {
         *itemClass = ITEM_CLASS_TRADE_GOODS;
-        *itemSubClass = tradeSubClasses[text];
+        *itemSubClass = tradeSubClasses.at(text);
         return true;
     }
 
     if (projectileSubClasses.find(text) != projectileSubClasses.end())
     {
         *itemClass = ITEM_CLASS_PROJECTILE;
-        *itemSubClass = projectileSubClasses[text];
+        *itemSubClass = projectileSubClasses.at(text);
         return true;
     }
 
@@ -695,7 +695,7 @@ bool ChatHelper::parseItemClass(std::string const text, uint32* itemClass, uint3
 uint32 ChatHelper::parseSlot(std::string const text)
 {
     if (slots.find(text) != slots.end())
-        return slots[text];
+        return slots.at(text);
 
     return EQUIPMENT_SLOT_END;
 }
@@ -764,7 +764,7 @@ std::string const ChatHelper::FormatRace(uint8 race)
 uint32 ChatHelper::parseSkill(std::string const text)
 {
     if (skills.find(text) != skills.end())
-        return skills[text];
+        return skills.at(text);
 
     return SKILL_NONE;
 }

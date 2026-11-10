@@ -30,13 +30,13 @@ typedef std::vector<BattleBotWaypoint> BattleBotPath;
 
 struct WsgRouteState
 {
-    BattleBotPath* _wsgPath = nullptr;
-    BattleBotPath* _wsgApproachPath = nullptr;
-    BattleBotPath* _wsgMidfieldPath = nullptr;
+    BattleBotPath const* _wsgPath = nullptr;
+    BattleBotPath const* _wsgApproachPath = nullptr;
+    BattleBotPath const* _wsgMidfieldPath = nullptr;
     Position _wsgMidfieldGoal;
     bool _wsgMidfieldReached = false;
-    BattleBotPath* _wsgAvoidPath = nullptr;
-    BattleBotPath* _wsgCompletedPath = nullptr;
+    BattleBotPath const* _wsgAvoidPath = nullptr;
+    BattleBotPath const* _wsgCompletedPath = nullptr;
     bool _wsgCompletedReverse = false;
     uint32 _wsgInstanceId = 0;
     uint32 _wsgJumpNextPoint = 0;

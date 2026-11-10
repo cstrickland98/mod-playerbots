@@ -11,28 +11,30 @@
 #include "ScriptMgr.h"
 #include "Spell.h"
 #include "SpellInfo.h"
+#include "Synchronized.h"
 #include "Timer.h"
 #include <algorithm>
-#include <mutex>
 
 namespace
 {
-    std::unordered_map<uint32, IcecrownHelpers::IccInstanceState> g_state;
-    std::mutex g_stateMutex;
+    // Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked.
+    // An entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference
+    // to an entry stays valid after the lock is released.
+    Acore::Synchronized<std::unordered_map<uint32, IcecrownHelpers::IccInstanceState>> g_state;
 }
 
 namespace IcecrownHelpers
 {
     IccInstanceState& IccState(uint32 instanceId)
     {
-        std::lock_guard lock(g_stateMutex);
-        return g_state[instanceId];
+        auto states = g_state.Lock();
+        return (*states)[instanceId];
     }
 
     void IccResetInstance(uint32 instanceId)
     {
-        std::lock_guard lock(g_stateMutex);
-        g_state.erase(instanceId);
+        auto states = g_state.Lock();
+        states->erase(instanceId);
     }
 
     std::vector<Position> ActiveGooPositions(uint32 instanceId, uint32 lifetimeMs)

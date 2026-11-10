@@ -344,10 +344,11 @@ bool NightbaneBossIsFlyingTrigger::IsActive()
     time_t const now = std::time(nullptr);
     constexpr uint8 flightPhaseDurationSeconds = 35;
     // After 35s, Nightbane goes to land, and bots freely follow their master
-    if (nightbaneFlightPhaseStartTimer.find(instanceId) == nightbaneFlightPhaseStartTimer.end())
+    std::optional<time_t> const flightStart = FindShared(nightbaneFlightPhaseStartTimer, instanceId);
+    if (!flightStart)
         return false;
 
-    return now - nightbaneFlightPhaseStartTimer[instanceId] < flightPhaseDurationSeconds;
+    return now - *flightStart < flightPhaseDurationSeconds;
 }
 
 bool NightbaneBotWentOutOfBoundsTrigger::IsActive()

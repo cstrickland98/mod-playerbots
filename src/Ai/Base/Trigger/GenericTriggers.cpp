@@ -16,6 +16,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "PositionValue.h"
+#include "Random.h"
 #include "SharedDefines.h"
 #include "TargetValue.h"
 #include "TemporarySummon.h"
@@ -278,7 +279,7 @@ bool RandomTrigger::IsActive()
     if (k < 1)
         k = 1;
 
-    return (rand() % k) == 0;
+    return urand(0, k - 1) == 0;
 }
 
 bool AndTrigger::IsActive() { return ls && rs && ls->IsActive() && rs->IsActive(); }

@@ -15,6 +15,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ScriptedCreature.h"
+#include "Synchronized.h"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -271,13 +272,13 @@ public:
 private:
     Unit* _boss;
 
-    // A map to track the last role swap *per bot* by their GUID
-    static std::unordered_map<ObjectGuid, std::time_t> _lastRoleSwapTime;
+    // A map to track the last role swap *per bot* by their GUID; shared by every map thread
+    static Acore::Synchronized<std::unordered_map<ObjectGuid, std::time_t>> _lastRoleSwapTime;
 
     // The cooldown that applies to every bot
     static const std::time_t _roleSwapCooldown = 10;
 
-    static std::unordered_map<ObjectGuid, time_t> _harpoonCooldowns;
+    static Acore::Synchronized<std::unordered_map<ObjectGuid, time_t>> _harpoonCooldowns;
 };
 
 // template <class BossAiType>

@@ -92,11 +92,11 @@ static std::unordered_map<uint8, AVNodePositionData> AVNodeMovementTargets = {
     {BG_AV_NODES_FROSTWOLF_WTOWER, {Position(-1300.648f, -267.356f, 114.151f), 0.0f}},
 };
 
-extern std::vector<BattleBotPath*> const vPaths_WS;
-extern std::vector<BattleBotPath*> const vPaths_AB;
-extern std::vector<BattleBotPath*> const vPaths_AV;
-extern std::vector<BattleBotPath*> const vPaths_EY;
-extern std::vector<BattleBotPath*> const vPaths_IC;
+extern std::vector<BattleBotPath const*> const vPaths_WS;
+extern std::vector<BattleBotPath const*> const vPaths_AB;
+extern std::vector<BattleBotPath const*> const vPaths_AV;
+extern std::vector<BattleBotPath const*> const vPaths_EY;
+extern std::vector<BattleBotPath const*> const vPaths_IC;
 
 class BGTactics : public MovementAction
 {
@@ -163,10 +163,10 @@ private:
 
 protected:
     bool moveToObjective(bool ignoreDist);
-    bool selectObjectiveWp(std::vector<BattleBotPath*> const& vPaths);
+    bool selectObjectiveWp(std::vector<BattleBotPath const*> const& vPaths);
 
 private:
-    bool moveToObjectiveWp(BattleBotPath* const& currentPath, uint32 currentPoint, bool reverse = false);
+    bool moveToObjectiveWp(BattleBotPath const* const& currentPath, uint32 currentPoint, bool reverse = false);
     bool MoveToWsgWaypoint();
     void ValidateWsgRoute();
     void UpdateWsgRouteLane();
@@ -175,12 +175,12 @@ private:
     void CheckWsgRouteProgress();
     void ClearWsgJump();
     bool IsUnsafeWsgCliffApproach(float x, float y, float z) const;
-    bool startNewPathBegin(std::vector<BattleBotPath*> const& vPaths);
-    bool startNewPathFree(std::vector<BattleBotPath*> const& vPaths);
+    bool startNewPathBegin(std::vector<BattleBotPath const*> const& vPaths);
+    bool startNewPathFree(std::vector<BattleBotPath const*> const& vPaths);
     bool resetObjective();
     WsgJumpResult WsJumpDown();
     bool eyJumpDown();
-    bool atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<uint32> const& vFlagIds);
+    bool atFlag(std::vector<BattleBotPath const*> const& vPaths, std::vector<uint32> const& vFlagIds);
     bool flagTaken();
     bool teamFlagTaken();
     bool useBuff();
@@ -189,13 +189,13 @@ private:
 
 protected:
     WsgRouteState& _wsgState;
-    BattleBotPath*& _wsgPath;
-    BattleBotPath*& _wsgApproachPath;
-    BattleBotPath*& _wsgMidfieldPath;
+    BattleBotPath const*& _wsgPath;
+    BattleBotPath const*& _wsgApproachPath;
+    BattleBotPath const*& _wsgMidfieldPath;
     Position& _wsgMidfieldGoal;
     bool& _wsgMidfieldReached;
-    BattleBotPath*& _wsgAvoidPath;
-    BattleBotPath*& _wsgCompletedPath;
+    BattleBotPath const*& _wsgAvoidPath;
+    BattleBotPath const*& _wsgCompletedPath;
     bool& _wsgCompletedReverse;
     uint32& _wsgInstanceId;
     uint32& _wsgJumpNextPoint;

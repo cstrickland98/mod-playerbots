@@ -282,22 +282,22 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
         botName.clear();
         // Build name from groupForms
         // Pick random start group
-        botName = groupFormStart[gender][rand() % 4];
+        botName = groupFormStart[gender][urand(0, 3)];
         // Pick up to 2 and then up to 1 additional middle group
-        for (int i = 0; i < rand() % 3 + rand() % 2; i++)
+        for (int i = 0; i < static_cast<int>(urand(0, 2) + urand(0, 1)); i++)
         {
-            botName += groupFormMid[gender][rand() % 6];
+            botName += groupFormMid[gender][urand(0, 5)];
         }
         // Pick up to 1 end group
-        botName += rand() % 2 ? groupFormEnd[gender][rand() % 4] : "";
+        botName += urand(0, 1) ? groupFormEnd[gender][urand(0, 3)] : "";
         // If name is single letter add random end group
-        botName += (botName.size() < 2) ? groupFormEnd[gender][rand() % 4] : "";
+        botName += (botName.size() < 2) ? groupFormEnd[gender][urand(0, 3)] : "";
 
         // Replace Catagory value with random Letter from that Catagory's Letter string for a given bot gender
         for (size_t i = 0; i < botName.size(); i++)
         {
             botName[i] = groupLetter[gender][groupCategory.find(botName[i])]
-                                    [rand() % groupLetter[gender][groupCategory.find(botName[i])].size()];
+                                    [urand(0, groupLetter[gender][groupCategory.find(botName[i])].size() - 1)];
         }
 
         // Itterate over replace rules
@@ -337,7 +337,7 @@ std::string const RandomPlayerbotFactory::CreateRandomBotName(NameRaceAndGender 
     {
         for (uint8 i = 0; i < 10; i++)
         {
-            botName += (i == 0 ? 'A' : 'a') + rand() % 26;
+            botName += (i == 0 ? 'A' : 'a') + urand(0, 25);
         }
         if (ObjectMgr::CheckPlayerName(botName) != CHAR_NAME_SUCCESS)  // Checks for reservation & profanity, too
         {

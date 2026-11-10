@@ -26,8 +26,6 @@ public:
     };
 
 private:
-    /// Construit la cache {itemId -> GlyphInfo}
-    static void BuildGlyphCache();
     static GlyphInfo const* GetGlyphInfo(uint32 itemId);
 
     /// Parse & valide la liste d’items glyphes

@@ -12,6 +12,7 @@
 #include "RtiTargetValue.h"
 #include "ObjectAccessor.h"
 #include "Playerbots.h"
+#include "Synchronized.h"
 #include "ThreatHelpers.h"
 #include <algorithm>
 #include <cmath>
@@ -29,8 +30,10 @@ namespace SscHelpers
 namespace
 {
 
-std::mutex sscStateMutex;
-std::unordered_map<uint32, SscInstanceState> sscStates;
+// Per-instance encounter state. The map is shared by instances updating on different map threads, so it is locked. An
+// entry is used only by its own instance, which updates on one thread, and map nodes do not move, so a reference to an
+// entry stays valid after the lock is released.
+Acore::Synchronized<std::unordered_map<uint32, SscInstanceState>> sscStates;
 
 Creature* GetCachedCreature(PlayerbotAI* botAI, char const* value)
 {
@@ -2711,22 +2714,22 @@ float GetVashjCoreSpotArrivalDistance(VashjCorePassingChain const& chain, int8 i
 
 SscInstanceState& SscState(uint32 instanceId)
 {
-    std::lock_guard lock(sscStateMutex);
-    return sscStates[instanceId];
+    auto states = sscStates.Lock();
+    return (*states)[instanceId];
 }
 
 SscInstanceState* FindSscState(uint32 instanceId)
 {
-    std::lock_guard lock(sscStateMutex);
-    auto it = sscStates.find(instanceId);
-    return it != sscStates.end() ? &it->second : nullptr;
+    auto states = sscStates.Lock();
+    auto it = states->find(instanceId);
+    return it != states->end() ? &it->second : nullptr;
 }
 
 bool SscResetInstance(uint32 instanceId)
 {
-    std::lock_guard lock(sscStateMutex);
-    auto it = sscStates.find(instanceId);
-    if (it == sscStates.end())
+    auto states = sscStates.Lock();
+    auto it = states->find(instanceId);
+    if (it == states->end())
         return false;
 
     SscInstanceState& state = it->second;

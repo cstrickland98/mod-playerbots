@@ -10,6 +10,7 @@
 #include "InventoryAction.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "Synchronized.h"
 #include <string>
 #include <utility>
 
@@ -243,7 +244,8 @@ private:
         uint32 CreatureEntry;
         std::vector<TrainerSpellRef> SpellIndexes;
     };
-    static std::unordered_map<uint32, std::vector<TrainerSpellIndexes>> trainerSpellCache;
+    // Bots level up on every map thread; an entry is never changed once inserted
+    static Acore::Synchronized<std::unordered_map<uint32, std::vector<TrainerSpellIndexes>>> trainerSpellCache;
     std::vector<TrainerSpellIndexes> BuildTrainerSpellCache();
     static std::vector<uint32> enchantSpellIdCache;
     static std::vector<uint32> enchantGemIdCache;

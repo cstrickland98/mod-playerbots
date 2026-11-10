@@ -324,6 +324,7 @@ public:
             if (member == nullptr)
                 continue;
 
+            // mt-check: allow MT070 HandleCommand queues the text for that bot when it cannot be read now
             PlayerbotAI* const botAI = PlayerbotsMgr::instance().GetPlayerbotAI(member);
 
             if (botAI == nullptr)
