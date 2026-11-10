@@ -93,6 +93,7 @@ Engine::~Engine(void)
 void Engine::Reset()
 {
     strategyTypeMask = 0;
+    ++strategyChanges;
 
     ActionNode* action = nullptr;
 
@@ -443,6 +444,7 @@ void Engine::addStrategy(std::string const name, bool init)
 
         LogAction("S:+%s", strategy->getName().c_str());
         strategies[strategy->getName()] = strategy;
+        ++strategyChanges;
     }
     if (init)
         Init();
@@ -494,6 +496,7 @@ bool Engine::removeStrategy(std::string const name, bool init)
 
     LogAction("S:-%s", name.c_str());
     strategies.erase(i);
+    ++strategyChanges;
     if (init)
         Init();
 

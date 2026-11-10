@@ -219,12 +219,23 @@ uint32 GrindTargetValue::GetTargetingPlayerCount(Unit* unit)
         for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
         {
             Player* member = ObjectAccessor::FindPlayer(itr->guid);
-            if (!member || !member->IsAlive() || member == bot || !PlayerbotAI::CanReadNow(member))
+            if (!member || !member->IsAlive() || member == bot)
                 continue;
 
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(member);
-            if ((botAI && *botAI->GetAiObjectContext()->GetValue<Unit*>("current target") == unit) ||
-                (!botAI && member->GetTarget() == unit->GetGUID()))
+            bool targetsUnit = false;
+            if (PlayerbotAI::CanReadContainers(member))
+                targetsUnit = (botAI && *botAI->GetAiObjectContext()->GetValue<Unit*>("current target") == unit) ||
+                              (!botAI && member->GetTarget() == unit->GetGUID());
+            else
+            {
+                // a member another thread may be updating: its target as of the end of its last update
+                ObjectGuid const memberTarget =
+                    botAI ? botAI->GetPublishedView().currentTarget : member->GetPublishedTarget();
+                targetsUnit = memberTarget == unit->GetGUID();
+            }
+
+            if (targetsUnit)
                 ++count;
         }
     }

@@ -18,6 +18,7 @@
 #include "PositionValue.h"
 #include "Random.h"
 #include "SharedDefines.h"
+#include "SpellMgr.h"
 #include "TargetValue.h"
 #include "TemporarySummon.h"
 #include "ThreatManager.h"
@@ -381,9 +382,10 @@ bool DeflectSpellTrigger::IsActive()
     SpellSchoolMask deflectSchool = SpellSchoolMask(deflectSpell->Effects[EFFECT_0].MiscValue);
     SpellSchoolMask attackSchool = SPELL_SCHOOL_MASK_NONE;
 
-    if (Spell* spell = target->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+    // the id only: the spell itself belongs to the thread that updates the target
+    if (uint32 const targetSpellId = target->GetCurrentSpellIdRelaxed(CURRENT_GENERIC_SPELL))
     {
-        if (SpellInfo const* tarSpellInfo = spell->GetSpellInfo())
+        if (SpellInfo const* tarSpellInfo = sSpellMgr->GetSpellInfo(targetSpellId))
         {
             attackSchool = tarSpellInfo->GetSchoolMask();
             if (deflectSchool == attackSchool)

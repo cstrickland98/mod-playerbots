@@ -311,6 +311,23 @@ public:
     std::string const Format() override { return Calculate() ? "true" : "false"; }
 };
 
+// A unit kept by a value: its GUID, and the pointer last resolved from it. The pointer is reused only for the rest of
+// the bot update that resolved it (PlayerbotAI::GetUpdateSerial); any later read finds the unit again by GUID, so a
+// unit removed from the world, or from the map, in between is never dereferenced.
+class UnitValueRef
+{
+public:
+    void Store(Unit* unit, uint32 updateSerial);
+    // The unit, in the world; nullptr when it is gone
+    Unit* Resolve(PlayerbotAI* botAI);
+    ObjectGuid GetGuid() const { return guid; }
+
+private:
+    ObjectGuid guid;
+    Unit* unit = nullptr;
+    uint32 serial = 0;  // the bot's update serial when unit was resolved; odd while that update runs
+};
+
 class UnitCalculatedValue : public CalculatedValue<Unit*>
 {
 public:
@@ -318,6 +335,14 @@ public:
 
     std::string const Format() override;
     Unit* Get() override;
+    Unit* LazyGet() override;
+    Unit*& RefGet() override;
+    void Set(Unit* unit) override;
+    // The unit's GUID as last calculated or set, without resolving it
+    ObjectGuid GetGuid() const { return unitRef.GetGuid(); }
+
+private:
+    UnitValueRef unitRef;
 };
 
 class CDPairCalculatedValue : public CalculatedValue<CreatureData const*>
@@ -381,10 +406,20 @@ public:
     UnitManualSetValue(PlayerbotAI* botAI, Unit* defaultValue, std::string const name = "value")
         : ManualSetValue<Unit*>(botAI, defaultValue, name)
     {
+        unitRef.Store(defaultValue, 0);
     }
 
     std::string const Format() override;
     Unit* Get() override;
+    Unit* LazyGet() override;
+    Unit*& RefGet() override;
+    void Set(Unit* unit) override;
+    void Reset() override;
+    // The unit's GUID as last set, without resolving it
+    ObjectGuid GetGuid() const { return unitRef.GetGuid(); }
+
+private:
+    UnitValueRef unitRef;
 };
 
 class DisperseDistanceValue : public ManualSetValue<float>

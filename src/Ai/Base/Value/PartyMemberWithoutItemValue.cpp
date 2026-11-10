@@ -31,6 +31,10 @@ public:
         if (!memberbotAI)
             return false;
 
+        // evaluates the member's own value: not while another thread may update the member
+        if (!PlayerbotAI::CanWriteNow(member))
+            return false;
+
         return !memberbotAI->GetAiObjectContext()->GetValue<uint32>("item count", item)->Get();
     }
 

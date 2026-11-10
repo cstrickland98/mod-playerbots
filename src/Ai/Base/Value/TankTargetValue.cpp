@@ -10,6 +10,7 @@
 #include "Group.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "RtiTargetValue.h"
 #include "Strategy.h"
 
 class FindTargetForTankStrategy : public FindNonCcTargetStrategy
@@ -123,8 +124,14 @@ Unit* TankTargetValue::Calculate()
                     return rtiTarget;
                 // rti target is attacking a tank player, check if the tank is a bot and has the same rti setting
                 PlayerbotAI* victimBotAI = GET_PLAYERBOT_AI(victimPlayer);
-                if (!victimBotAI || !PlayerbotAI::CanReadNow(victimPlayer) ||
-                    victimBotAI->GetAiObjectContext()->GetValue<std::string>("rti")->Get() != rti)
+                if (!victimBotAI)
+                    return rtiTarget;
+
+                // a tank another thread may be updating: its rti as of the end of its last update
+                bool const sameRti = PlayerbotAI::CanReadContainers(victimPlayer)
+                    ? victimBotAI->GetAiObjectContext()->GetValue<std::string>("rti")->Get() == rti
+                    : victimBotAI->GetPublishedView().rtiIndex == RtiTargetValue::GetRtiIndex(rti);
+                if (!sameRti)
                     return rtiTarget;
             }
         }

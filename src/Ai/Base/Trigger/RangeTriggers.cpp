@@ -231,7 +231,7 @@ bool TooCloseToPlayerWithDebuffTrigger::TooCloseToPlayerWithDebuff(uint32 spellI
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
-            if (player && player->IsAlive() && PlayerbotAI::CanReadNow(player) && player->HasAura(spellId))
+            if (player && player->IsAlive() && PlayerbotAI::CanReadContainers(player) && player->HasAura(spellId))
             {
                 debuffedPlayers.push_back(player);
             }
@@ -270,7 +270,7 @@ bool TooFarFromPlayerWithAuraTrigger::TooFarFromPlayerWithAura(uint32 spellId, f
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
-            if (player && player->IsAlive() && PlayerbotAI::CanReadNow(player) && player->HasAura(spellId) &&
+            if (player && player->IsAlive() && PlayerbotAI::CanReadContainers(player) && player->HasAura(spellId) &&
                 (selfInclude || (!selfInclude && player->GetGUID() != bot->GetGUID())))
             {
                 debuffedPlayers.push_back(player);

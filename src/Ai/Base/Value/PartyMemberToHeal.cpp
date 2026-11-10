@@ -53,7 +53,7 @@ Unit* PartyMemberToHeal::Calculate()
         for (ObjectGuid const& focusHealTarget : focusHealTargets)
         {
             Player* player = ObjectAccessor::FindPlayer(focusHealTarget);
-            if (!player || !player->IsInWorld() || !player->IsAlive() || !PlayerbotAI::CanReadNow(player) ||
+            if (!player || !player->IsInWorld() || !player->IsAlive() || !PlayerbotAI::CanReadContainers(player) ||
                 !player->IsInSameGroupWith(bot))
                 continue;
 
@@ -80,7 +80,7 @@ Unit* PartyMemberToHeal::Calculate()
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
-            if (!player || player->IsGameMaster() || !PlayerbotAI::CanReadNow(player))
+            if (!player || player->IsGameMaster() || !PlayerbotAI::CanReadContainers(player))
                 continue;
             if (player && player->IsAlive())
             {
@@ -164,7 +164,7 @@ Unit* HealerLowMana::Calculate()
             Player* player = gref->GetSource();
             if (!player || player == bot)
                 continue;
-            if (player->IsGameMaster() || !player->IsAlive() || !PlayerbotAI::CanReadNow(player))
+            if (player->IsGameMaster() || !player->IsAlive() || !PlayerbotAI::CanReadContainers(player))
                 continue;
             if (!PlayerbotAI::IsHeal(player))
                 continue;

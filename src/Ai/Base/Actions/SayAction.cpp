@@ -136,11 +136,15 @@ bool SayAction::Execute(Event /*event*/)
         int index = 0;
         for (auto& member : members)
         {
-            PlayerbotAI* memberAi = GET_PLAYERBOT_AI(member);
-            if (memberAi)
-                memberAi->GetAiObjectContext()
-                    ->GetValue<time_t>("last said", qualifier)
-                    ->Set(nextTime + (20 * ++index) + urand(1, 15));
+            if (!GET_PLAYERBOT_AI(member))
+                continue;
+
+            // Drawn here, in member order, even when the member's own update sets it later
+            time_t const lastSaid = nextTime + (20 * ++index) + urand(1, 15);
+            PlayerbotAI::PostToBot(member, [sayQualifier = qualifier, lastSaid](PlayerbotAI* memberAi)
+            {
+                memberAi->GetAiObjectContext()->GetValue<time_t>("last said", sayQualifier)->Set(lastSaid);
+            });
         }
     }
 

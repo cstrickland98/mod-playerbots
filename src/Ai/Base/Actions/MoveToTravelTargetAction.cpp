@@ -35,7 +35,7 @@ bool MoveToTravelTargetAction::Execute(Event /*event*/)
                     continue;
 
                 PlayerbotAI* memberBotAI = GET_PLAYERBOT_AI(member);
-                if (memberBotAI && !memberBotAI->HasStrategy("follow", BOT_STATE_NON_COMBAT))
+                if (memberBotAI && !memberBotAI->ViewedFollows())
                     continue;
 
                 WorldPosition memberPos(member);

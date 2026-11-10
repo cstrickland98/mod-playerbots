@@ -177,7 +177,7 @@ bool PetitionOfferNearbyAction::Execute(Event /*event*/)
                 continue;
 
             */
-            if (IsRealPlayer(botAI->GetMaster()))   // Do not invite bots that belong to an active player.
+            if (botAI->ViewedMasterIsRealPlayer())   // Do not invite bots that belong to an active player.
                 continue;
         }
         else

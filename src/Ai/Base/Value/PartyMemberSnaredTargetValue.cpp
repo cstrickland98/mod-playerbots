@@ -47,7 +47,7 @@ Unit* PartyMemberSnaredTargetValue::Calculate()
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* member = gref->GetSource();
-            if (!member || !PlayerbotAI::CanReadNow(member))
+            if (!member || !PlayerbotAI::CanReadContainers(member))
                 continue;
 
             if (!predicate.Check(member))

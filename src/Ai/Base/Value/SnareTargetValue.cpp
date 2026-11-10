@@ -24,12 +24,16 @@ Unit* SnareTargetValue::Calculate()
             continue;
 
         Unit* chaseTarget;
-        switch (unit->GetMotionMaster()->GetCurrentMovementGeneratorType())
+        switch (unit->GetMovementTypeRelaxed())
         {
             case FLEEING_MOTION_TYPE:
                 return unit;
             case CHASE_MOTION_TYPE:
             {
+                // the chase target is read from the unit's motion master
+                if (!PlayerbotAI::CanReadContainers(unit))
+                    continue;
+
                 chaseTarget = ServerFacade::instance().GetChaseTarget(unit);
                 if (!chaseTarget)
                     continue;

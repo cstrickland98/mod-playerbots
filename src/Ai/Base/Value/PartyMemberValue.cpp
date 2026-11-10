@@ -17,7 +17,7 @@ Unit* PartyMemberValue::FindPartyMember(std::vector<Player*>* party, FindPlayerP
     for (Player* player : *party)
     {
         // a member another thread may be updating is out of range for Check anyway
-        if (!PlayerbotAI::CanReadNow(player))
+        if (!PlayerbotAI::CanReadContainers(player))
             continue;
 
         if (predicate.Check(player) && Check(player))
@@ -81,7 +81,7 @@ Unit* PartyMemberValue::FindPartyMember(FindPlayerPredicate& predicate, bool /*i
     for (ObjectGuid const guid : nearestGroupPlayers)
     {
         Player* player = botAI->GetPlayer(guid);
-        if (!player || !PlayerbotAI::CanReadNow(player))
+        if (!player || !PlayerbotAI::CanReadContainers(player))
             continue;
 
         if (PlayerbotAI::IsHeal(player))
@@ -136,7 +136,7 @@ bool PartyMemberValue::IsTargetOfSpellCast(Player* target, SpellEntryPredicate& 
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
-            if (!player || player == bot || !PlayerbotAI::CanReadNow(player))
+            if (!player || player == bot || !PlayerbotAI::CanReadContainers(player))
                 continue;
 
             if (player->IsNonMeleeSpellCast(true))

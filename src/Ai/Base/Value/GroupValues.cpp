@@ -80,7 +80,7 @@ uint32 GroupBoolCountValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanReadNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
             continue;
 
         if (PAI_VALUE2(bool, "and", getQualifier()))
@@ -102,7 +102,7 @@ bool GroupBoolANDValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanReadNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
             continue;
 
         if (!PAI_VALUE2(bool, "and", getQualifier()))
@@ -124,7 +124,7 @@ bool GroupBoolORValue::Calculate()
         if (player->GetMapId() != bot->GetMapId())
             continue;
 
-        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanReadNow(player))
+        if (!GET_PLAYERBOT_AI(player) || !PlayerbotAI::CanWriteNow(player))
             continue;
 
         if (PAI_VALUE2(bool, "and", getQualifier()))
@@ -149,7 +149,7 @@ bool GroupReadyValue::Calculate()
         {
             PlayerbotAI* memberAi = GET_PLAYERBOT_AI(member);
 
-            bool isFollowing = memberAi ? memberAi->HasStrategy("follow", BOT_STATE_NON_COMBAT) : true;
+            bool isFollowing = memberAi ? memberAi->ViewedFollows() : true;
 
             if (!member->IsAlive() && isFollowing)
                 return false;

@@ -7,6 +7,7 @@
 #include "EnemyHealerTargetValue.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
+#include "SpellMgr.h"
 
 Unit* EnemyHealerTargetValue::Calculate()
 {
@@ -26,13 +27,14 @@ Unit* EnemyHealerTargetValue::Calculate()
         if (!botAI->IsInterruptableSpellCasting(unit, spell))
             continue;
 
-        Spell* spell = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-        if (spell && spell->m_spellInfo->IsPositive())
-            return unit;
-
-        spell = unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
-        if (spell && spell->m_spellInfo->IsPositive())
-            return unit;
+        // the ids only: the spells themselves belong to the thread that updates the unit
+        for (CurrentSpellTypes const type : {CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL})
+        {
+            uint32 const castId = unit->GetCurrentSpellIdRelaxed(type);
+            SpellInfo const* castInfo = castId ? sSpellMgr->GetSpellInfo(castId) : nullptr;
+            if (castInfo && castInfo->IsPositive())
+                return unit;
+        }
     }
 
     return nullptr;

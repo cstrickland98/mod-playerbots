@@ -86,16 +86,31 @@ bool FindNonCcTargetStrategy::IsCcTarget(Unit* attacker)
             for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
             {
                 Player* member = ObjectAccessor::FindPlayer(itr->guid);
-                if (!member || !member->IsAlive() || !PlayerbotAI::CanReadNow(member))
+                if (!member || !member->IsAlive())
                     continue;
 
                 if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(member))
                 {
-                    if (botAI->GetAiObjectContext()->GetValue<Unit*>("rti cc target")->Get() == attacker)
-                        return true;
+                    int32 index = -1;
+                    if (PlayerbotAI::CanReadContainers(member))
+                    {
+                        if (botAI->GetAiObjectContext()->GetValue<Unit*>("rti cc target")->Get() == attacker)
+                            return true;
 
-                    std::string const rti = botAI->GetAiObjectContext()->GetValue<std::string>("rti cc")->Get();
-                    int32 index = RtiTargetValue::GetRtiIndex(rti);
+                        std::string const rti = botAI->GetAiObjectContext()->GetValue<std::string>("rti cc")->Get();
+                        index = RtiTargetValue::GetRtiIndex(rti);
+                    }
+                    else
+                    {
+                        // a member another thread may be updating: its crowd control target as of the end of its
+                        // last update
+                        BotView const view = botAI->GetPublishedView();
+                        if (view.rtiCcTarget == attacker->GetGUID())
+                            return true;
+
+                        index = view.rtiCcIndex;
+                    }
+
                     if (index != -1)
                     {
                         if (ObjectGuid guid = group->GetTargetIcon(index))
@@ -130,7 +145,7 @@ void FindTargetStrategy::GetPlayerCount(Unit* creature, uint32* tankCount, uint3
     Unit::AttackerSet attackersCopy;
     for (Unit* attacker : creature->GetAttackersForIteration(attackersCopy))
     {
-        if (!attacker || !attacker->IsAlive() || attacker == bot || !PlayerbotAI::CanReadNow(attacker))
+        if (!attacker || !attacker->IsAlive() || attacker == bot || !PlayerbotAI::CanReadContainers(attacker))
             continue;
 
         Player* player = attacker->ToPlayer();
@@ -211,6 +226,10 @@ Unit* FindTargetValue::Calculate()
 
 void FindBossTargetStrategy::CheckAttacker(Unit* attacker, ThreatManager* /*threatManager*/)
 {
+    // the AI of a creature another thread may be updating can be replaced at any time
+    if (!PlayerbotAI::CanReadContainers(attacker))
+        return;
+
     UnitAI* unitAI = attacker->GetAI();
     BossAI* bossAI = dynamic_cast<BossAI*>(unitAI);
     if (bossAI)

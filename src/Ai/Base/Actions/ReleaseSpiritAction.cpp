@@ -50,9 +50,13 @@ bool ReleaseSpiritAction::Execute(Event event)
     bot->DurabilityRepairAll(false, 1.0f, false);
     LogRelease("released");
 
-    WorldPacket releasePacket(CMSG_REPOP_REQUEST);
-    releasePacket << uint8(0);
-    bot->GetSession()->HandleRepopRequestOpcode(releasePacket);
+    // The handler adds the corpse to the map and sends the bot to a graveyard: in the bot's serial lane
+    botAI->RunInSerialLane([](Player* releaser, PlayerbotAI* /*releaserAI*/)
+    {
+        WorldPacket releasePacket(CMSG_REPOP_REQUEST);
+        releasePacket << uint8(0);
+        releaser->GetSession()->HandleRepopRequestOpcode(releasePacket);
+    });
 
     return true;
 }
@@ -91,9 +95,15 @@ bool AutoReleaseSpiritAction::Execute(Event /*event*/)
     bot->DurabilityRepairAll(false, 1.0f, false);
     LogRelease("auto released");
 
-    WorldPacket packet(CMSG_REPOP_REQUEST);
-    packet << uint8(0);
-    bot->GetSession()->HandleRepopRequestOpcode(packet);
+    // The handler adds the corpse to the map and sends the bot to a graveyard: in the bot's serial lane. Only the
+    // battleground branch below reads what it did, and battlegrounds never update in colour passes, so there the
+    // lane runs it at once.
+    botAI->RunInSerialLane([](Player* releaser, PlayerbotAI* /*releaserAI*/)
+    {
+        WorldPacket packet(CMSG_REPOP_REQUEST);
+        packet << uint8(0);
+        releaser->GetSession()->HandleRepopRequestOpcode(packet);
+    });
 
     LogRelease("releases spirit");
 
@@ -160,9 +170,14 @@ bool AutoReleaseSpiritAction::HandleBattlegroundSpiritHealer()
     else if (!IsSelfBot(bot))
     {
         m_bgGossipTime = now;
-        WorldPacket packet(CMSG_GOSSIP_HELLO);
-        packet << spiritHealer->GetGUID();
-        bot->GetSession()->HandleGossipHelloOpcode(packet);
+        // the gossip handler runs the spirit healer's script: in the bot's serial lane
+        ObjectGuid const spiritHealerGuid = spiritHealer->GetGUID();
+        botAI->RunInSerialLane([spiritHealerGuid](Player* releaser, PlayerbotAI* /*releaserAI*/)
+        {
+            WorldPacket packet(CMSG_GOSSIP_HELLO);
+            packet << spiritHealerGuid;
+            releaser->GetSession()->HandleGossipHelloOpcode(packet);
+        });
     }
 
     return true;
@@ -259,8 +274,12 @@ bool SelfResurrectAction::Execute(Event /*event*/)
 {
     if (!bot->IsAlive() && bot->GetUInt32Value(PLAYER_SELF_RES_SPELL))
     {
-        WorldPacket packet(CMSG_SELF_RES);
-        bot->GetSession()->HandleSelfResOpcode(packet);
+        // the handler casts the resurrection spell: in the bot's serial lane
+        botAI->RunInSerialLane([](Player* resurrected, PlayerbotAI* /*resurrectedAI*/)
+        {
+            WorldPacket packet(CMSG_SELF_RES);
+            resurrected->GetSession()->HandleSelfResOpcode(packet);
+        });
         return true;
     }
     return false;

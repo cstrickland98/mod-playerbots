@@ -25,6 +25,10 @@ bool GiveItemAction::Execute(Event /*event*/)
     if (!receiverAi)
         return false;
 
+    // Evaluates the receiver's values and moves items into its bags: not while another thread may update it
+    if (!PlayerbotAI::CanWriteNow(receiver))
+        return false;
+
     if (receiverAi->GetAiObjectContext()->GetValue<uint32>("item count", item)->Get())
         return true;
 

@@ -21,10 +21,7 @@ public:
     }
 
     Unit* Get() override;
-    void Set(Unit* unit) override;
-
-private:
-    ObjectGuid selection;
+    Unit* LazyGet() override { return Get(); }
 };
 
 #endif

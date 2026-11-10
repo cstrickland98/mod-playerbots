@@ -128,14 +128,19 @@ bool RpgEmoteAction::isUseful() { return rpg->InRange() && !botAI->HasGameClient
 bool RpgEmoteAction::Execute(Event /*event*/)
 {
     uint32 type = TalkAction::GetRandomEmote(rpg->guidP().GetUnit());
+    ObjectGuid const target = rpg->guid();
 
-    WorldPacket p1;
-    p1 << rpg->guid();
-    bot->GetSession()->HandleGossipHelloOpcode(p1);
+    // The gossip handler runs the creature's gossip script: in the bot's serial lane, with what follows it
+    botAI->RunInSerialLane([type, target](Player* talker, PlayerbotAI* talkerAI)
+    {
+        WorldPacket p1;
+        p1 << target;
+        talker->GetSession()->HandleGossipHelloOpcode(p1);
 
-    bot->HandleEmoteCommand(type);
+        talker->HandleEmoteCommand(type);
 
-    rpg->AfterExecute();
+        RpgHelper(talkerAI).AfterExecute();
+    });
 
     return true;
 }
@@ -153,61 +158,69 @@ bool RpgTaxiAction::Execute(Event /*event*/)
 {
     GuidPosition guidP = rpg->guidP();
 
-    WorldPacket emptyPacket;
-    bot->GetSession()->HandleCancelMountAuraOpcode(emptyPacket);
-
-    uint32 node =
-        sObjectMgr->GetNearestTaxiNode(guidP.GetPositionX(), guidP.GetPositionY(), guidP.GetPositionZ(), guidP.GetMapId(), bot->GetTeamId());
-
-    std::vector<uint32> nodes;
-    for (uint32 i = 0; i < sTaxiPathStore.GetNumRows(); ++i)
+    // Cancelling the mount runs its handler, and the flight below needs the bot dismounted: the whole flight is taken
+    // in the bot's serial lane. Queued, the action counts as done.
+    return botAI->RunInSerialLane([guidP](Player* flyer, PlayerbotAI* flyerAI)
     {
-        TaxiPathEntry const* entry = sTaxiPathStore.LookupEntry(i);
-        if (entry && entry->from == node && (bot->m_taxi.IsTaximaskNodeKnown(entry->to) || bot->isTaxiCheater()))
+        WorldPacket emptyPacket;
+        flyer->GetSession()->HandleCancelMountAuraOpcode(emptyPacket);
+
+        uint32 node = sObjectMgr->GetNearestTaxiNode(guidP.GetPositionX(), guidP.GetPositionY(), guidP.GetPositionZ(),
+                                                     guidP.GetMapId(), flyer->GetTeamId());
+
+        std::vector<uint32> nodes;
+        for (uint32 i = 0; i < sTaxiPathStore.GetNumRows(); ++i)
         {
-            nodes.push_back(i);
+            TaxiPathEntry const* entry = sTaxiPathStore.LookupEntry(i);
+            if (entry && entry->from == node &&
+                (flyer->m_taxi.IsTaximaskNodeKnown(entry->to) || flyer->isTaxiCheater()))
+            {
+                nodes.push_back(i);
+            }
         }
-    }
 
-    if (nodes.empty())
-    {
-        LOG_ERROR("playerbots", "Bot {} - No flight paths available", bot->GetName());
-        return false;
-    }
+        if (nodes.empty())
+        {
+            LOG_ERROR("playerbots", "Bot {} - No flight paths available", flyer->GetName());
+            return false;
+        }
 
-    uint32 path = nodes[urand(0, nodes.size() - 1)];
-    uint32 money = bot->GetMoney();
-    bot->SetMoney(money + 100000);
+        uint32 path = nodes[urand(0, nodes.size() - 1)];
+        uint32 money = flyer->GetMoney();
+        flyer->SetMoney(money + 100000);
 
-    TaxiPathEntry const* entry = sTaxiPathStore.LookupEntry(path);
-    if (!entry)
-        return false;
+        TaxiPathEntry const* entry = sTaxiPathStore.LookupEntry(path);
+        if (!entry)
+            return false;
 
-    TaxiNodesEntry const* nodeFrom = sTaxiNodesStore.LookupEntry(entry->from);
-    TaxiNodesEntry const* nodeTo = sTaxiNodesStore.LookupEntry(entry->to);
+        TaxiNodesEntry const* nodeFrom = sTaxiNodesStore.LookupEntry(entry->from);
+        TaxiNodesEntry const* nodeTo = sTaxiNodesStore.LookupEntry(entry->to);
 
-    Creature* flightMaster = bot->GetNPCIfCanInteractWith(guidP, UNIT_NPC_FLAG_FLIGHTMASTER);
-    if (!flightMaster)
-    {
-        LOG_ERROR("playerbots", "Bot {} cannot talk to flightmaster ({} location available)", bot->GetName(),
-                  nodes.size());
-        return false;
-    }
+        Creature* flightMaster = flyer->GetNPCIfCanInteractWith(guidP, UNIT_NPC_FLAG_FLIGHTMASTER);
+        if (!flightMaster)
+        {
+            LOG_ERROR("playerbots", "Bot {} cannot talk to flightmaster ({} location available)", flyer->GetName(),
+                      nodes.size());
+            return false;
+        }
 
-    if (!bot->ActivateTaxiPathTo({entry->from, entry->to}, flightMaster, 0))
-    {
-        LOG_ERROR("playerbots", "Bot {} cannot fly {} ({} location available)", bot->GetName(), path, nodes.size());
-        return false;
-    }
+        if (!flyer->ActivateTaxiPathTo({entry->from, entry->to}, flightMaster, 0))
+        {
+            LOG_ERROR("playerbots", "Bot {} cannot fly {} ({} location available)", flyer->GetName(), path,
+                      nodes.size());
+            return false;
+        }
 
-    LOG_INFO("playerbots", "Bot {} <{}> is flying from {} to {} ({} location available)",
-             bot->GetGUID().ToString().c_str(), bot->GetName(), nodeFrom->name[0], nodeTo->name[0], nodes.size());
+        LOG_INFO("playerbots", "Bot {} <{}> is flying from {} to {} ({} location available)",
+                 flyer->GetGUID().ToString().c_str(), flyer->GetName(), nodeFrom->name[0], nodeTo->name[0],
+                 nodes.size());
 
-    bot->SetMoney(money);
+        flyer->SetMoney(money);
 
-    rpg->AfterExecute();
+        RpgHelper(flyerAI).AfterExecute();
 
-    return true;
+        return true;
+    });
 }
 
 bool RpgDiscoverAction::Execute(Event /*event*/)
@@ -502,8 +515,12 @@ bool RpgMountAnimAction::isUseful()
 
 bool RpgMountAnimAction::Execute(Event /*event*/)
 {
-    WorldPacket p;
-    bot->GetSession()->HandleMountSpecialAnimOpcode(p);
+    // the handler casts on the bot and tells the players around: in the bot's serial lane
+    botAI->RunInSerialLane([](Player* rider, PlayerbotAI* /*riderAI*/)
+    {
+        WorldPacket p;
+        rider->GetSession()->HandleMountSpecialAnimOpcode(p);
+    });
 
     return true;
 }

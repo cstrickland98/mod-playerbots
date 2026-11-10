@@ -69,6 +69,10 @@ bool AutoShareQuestAction::Execute(Event /*event*/)
                 if (bot->GetDistance(player) > 10)
                     continue;
 
+                // its quest log is read below
+                if (!PlayerbotAI::CanReadContainers(player))
+                    continue;
+
                 if (!player->SatisfyQuestStatus(quest, false))
                     continue;
 
@@ -84,16 +88,20 @@ bool AutoShareQuestAction::Execute(Event /*event*/)
                 if (player->GetDivider())
                     continue;
 
-                if (auto botAI = GET_PLAYERBOT_AI(player))
+                // A bot is handed the quest by its own update: its quest log values and the packet are its own
+                bool const isBot = PlayerbotAI::PostToBot(player, [logQuest](PlayerbotAI* memberAI)
                 {
-                    if (PAI_VALUE(uint8, "free quest log slots") < 15 || !urand(0,5))
+                    uint8 const freeSlots =
+                        memberAI->GetAiObjectContext()->GetValue<uint8>("free quest log slots")->Get();
+                    if (freeSlots < 15 || !urand(0, 5))
                     {
                         WorldPacket packet(CMSG_PUSHQUESTTOPARTY, 20);
                         packet << logQuest;
-                        botAI->HandleMasterIncomingPacket(packet);
+                        memberAI->HandleMasterIncomingPacket(packet);
                     }
-                }
-                else
+                });
+
+                if (!isBot)
                     partyNeedsQuest = true;
             }
         }

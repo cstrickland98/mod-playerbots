@@ -21,9 +21,9 @@ public:
     bool Execute(ObjectGuid guid, int32 menuToSelect, bool silent = false);
 
 private:
-    void TellGossipMenus();
-    bool ProcessGossip(int32 menuToSelect, bool silent);
-    void TellGossipText(uint32 textId);
+    // Static: they run in the bot's serial lane, maybe after this action returned (PlayerbotAI::RunInSerialLane)
+    static void TellGossipMenus(Player* talker, PlayerbotAI* talkerAI);
+    static void TellGossipText(PlayerbotAI* talkerAI, uint32 textId);
 };
 
 #endif

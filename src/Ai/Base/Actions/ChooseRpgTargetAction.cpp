@@ -33,10 +33,14 @@ bool ChooseRpgTargetAction::HasSameTarget(ObjectGuid guid, uint32 max, GuidVecto
         if (!botAI)
             continue;
 
-        if (!botAI->AllowActivity(GRIND_ACTIVITY))
+        // Asking may recompute the bot's activity: a bot another thread may be updating answers from its bot view
+        bool const active = PlayerbotAI::CanWriteNow(player)
+            ? botAI->AllowActivity(GRIND_ACTIVITY)
+            : botAI->GetPublishedView().AllowsActivity(GRIND_ACTIVITY);
+        if (!active)
             continue;
 
-        if (PAI_VALUE(GuidPosition, "rpg target") != guid)
+        if (botAI->ViewedRpgTarget() != guid)
             continue;
 
         num++;
@@ -109,12 +113,12 @@ float ChooseRpgTargetAction::getMaxRelevance(GuidPosition guidP)
 bool ChooseRpgTargetAction::Execute(Event /*event*/)
 {
     Player* master = botAI->GetMaster();
-    GuidPosition masterRpgTarget;
+    ObjectGuid masterRpgTarget;
     if (master && master != bot && GET_PLAYERBOT_AI(master) && master->GetMapId() == bot->GetMapId() &&
-        !master->IsBeingTeleported() && PlayerbotAI::CanReadNow(master))
+        !master->IsBeingTeleported())
     {
-        Player* player = master;
-        masterRpgTarget = PAI_VALUE(GuidPosition, "rpg target");
+        // mt-check: allow MT070 read through the master's bot view
+        masterRpgTarget = GET_PLAYERBOT_AI(master)->ViewedRpgTarget();
     }
     else
         master = nullptr;
@@ -176,10 +180,10 @@ bool ChooseRpgTargetAction::Execute(Event /*event*/)
             if (!player)
                 continue;
 
-            if (GET_PLAYERBOT_AI(player))
+            // mt-check: allow MT070 read through the player's bot view
+            if (PlayerbotAI* playerAI = GET_PLAYERBOT_AI(player))
             {
-                GuidPosition guidPP = PAI_VALUE(GuidPosition, "rpg target");
-                if (guidPP.IsPlayer())
+                if (playerAI->ViewedRpgTarget().IsPlayer())
                 {
                     continue;
                 }

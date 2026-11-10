@@ -107,7 +107,7 @@ bool NoFocusMagicTrigger::IsActive()
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
-            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadNow(member))
+            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadContainers(member))
                 continue;
 
             if (member->HasAura(SPELL_FOCUS_MAGIC, bot->GetGUID()))

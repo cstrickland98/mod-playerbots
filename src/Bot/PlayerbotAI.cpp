@@ -47,6 +47,7 @@
 #include "RaceMgr.h"
 #include "RandomPlayerbotMgr.h"
 #include "ReactionEngine.h"
+#include "RtiTargetValue.h"
 #include "SayAction.h"
 #include "ScriptMgr.h"
 #include "ServerFacade.h"
@@ -55,8 +56,10 @@
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
 #include "Transport.h"
+#include "TravelMgr.h"
 #include "Unit.h"
 #include "UpdateTime.h"
+#include "Value.h"
 #include "Vehicle.h"
 #include "WsgRouteState.h"
 #include <algorithm>
@@ -313,6 +316,25 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     if (!bot || !bot->GetSession() || !bot->IsInWorld() || bot->IsBeingTeleported() || bot->HasPendingMapExit() ||
         bot->GetSession()->IsLoggingOut() || bot->IsDuringRemoveFromWorld())
         return;
+
+    // Marks the update for the values' unit cache (GetUpdateSerial), and publishes the bot view when the update ends,
+    // whichever way it returns
+    struct UpdateScope
+    {
+        explicit UpdateScope(PlayerbotAI& updatingAI) : ai(updatingAI) { ++ai.updateSerial; }
+        ~UpdateScope()
+        {
+            ++ai.updateSerial;
+            ai.PublishView();
+        }
+
+        UpdateScope(UpdateScope const&) = delete;
+        UpdateScope& operator=(UpdateScope const&) = delete;
+
+        PlayerbotAI& ai;
+    };
+
+    UpdateScope const updateScope(*this);
 
     HandleDeferredInput();
 
@@ -700,15 +722,19 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
 
 void PlayerbotAI::HandleDeferredInput()
 {
+    // Nothing queued: no lock. The flag is set under the lock after the input, so input missed here waits one update
+    if (!hasDeferredInput.load(std::memory_order_acquire))
+        return;
+
     std::vector<WorldPacket> packets;
     std::vector<DeferredCommand> commands;
+    std::vector<std::function<void(PlayerbotAI*)>> posts;
     {
         std::lock_guard<std::mutex> lock(deferredInputLock);
-        if (deferredBotPackets.empty() && deferredCommands.empty())
-            return;
-
+        hasDeferredInput.store(false, std::memory_order_relaxed);
         packets.swap(deferredBotPackets);
         commands.swap(deferredCommands);
+        posts.swap(deferredPosts);
     }
 
     for (WorldPacket const& packet : packets)
@@ -717,12 +743,201 @@ void PlayerbotAI::HandleDeferredInput()
     for (DeferredCommand const& command : commands)
         if (Player* fromPlayer = ObjectAccessor::FindPlayer(command.fromGuid))
             HandleCommand(command.type, command.text, fromPlayer);
+
+    for (std::function<void(PlayerbotAI*)> const& post : posts)
+        post(this);
 }
 
-bool PlayerbotAI::CanReadNow(WorldObject const* object)
+bool PlayerbotAI::CanReadContainers(WorldObject const* object) { return MapThreading::CanReadContainers(object); }
+
+bool PlayerbotAI::CanWriteNow(WorldObject const* object)
 {
     Map* map = object ? object->FindMap() : nullptr;
     return !map || map->CanWriteNow(object);
+}
+
+PlayerbotAI* PlayerbotAI::FindBotAI(Player* player)
+{
+    // mt-check: allow MT070 the lookup PostToBot itself is built on
+    return player ? GET_PLAYERBOT_AI(player) : nullptr;
+}
+
+void PlayerbotAI::QueuePost(std::function<void(PlayerbotAI*)> fn)
+{
+    std::lock_guard<std::mutex> lock(deferredInputLock);
+    deferredPosts.push_back(std::move(fn));
+    hasDeferredInput.store(true, std::memory_order_release);
+}
+
+bool PlayerbotAI::PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotAI*)> fn)
+{
+    return PostToBot(ObjectAccessor::FindConnectedPlayer(targetGuid), std::move(fn));
+}
+
+bool PlayerbotAI::CanRunSerialNow() const
+{
+    Map* map = bot ? bot->FindMap() : nullptr;
+    return !map || !map->IsParallelPhase();
+}
+
+void PlayerbotAI::QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)> fn)
+{
+    Map* map = bot->FindMap();
+    if (!map)
+    {
+        fn(bot, this);
+        return;
+    }
+
+    // The end of the pass, not of the tick: the handlers reach this map's objects only, and the bot's next update,
+    // in a later pass or tick, sees the result
+    ObjectGuid const botGuid = bot->GetGUID();
+    map->AtPassEnd([map, botGuid, fn = std::move(fn)]()
+    {
+        WorldObject* object = map->FindObjectForDeferredOp(botGuid);
+        Player* laneBot = object ? object->ToPlayer() : nullptr;
+        if (!laneBot || !laneBot->IsInWorld())
+            return;
+
+        // mt-check: allow MT070 the bot's own AI, found again by GUID
+        if (PlayerbotAI* laneAI = GET_PLAYERBOT_AI(laneBot))
+            fn(laneBot, laneAI);
+    });
+}
+
+void PlayerbotAI::PublishView()
+{
+    // Read only by code running in a colour pass, maybe of another map: without them every reader reads the bot
+    // itself (CanReadContainers)
+    if (!MapThreading::ColourPassesConfigured())
+        return;
+
+    uint32 strategyChanges = 0;
+    for (uint8 i = 0; i < BOT_STATE_MAX; ++i)
+        if (engines[i])
+            strategyChanges += engines[i]->GetStrategyChanges();
+
+    // Strategies and talents change rarely: what derives from them is recomputed only when they did
+    if (!viewStrategyFlagsValid || strategyChanges != viewStrategyChanges || bot->GetLevel() != viewLevel)
+    {
+        viewStrategyFlags = 0;
+        if (ContainsStrategy(STRATEGY_TYPE_TANK))
+            viewStrategyFlags |= BotView::FLAG_TANK;
+        if (ContainsStrategy(STRATEGY_TYPE_HEAL))
+            viewStrategyFlags |= BotView::FLAG_HEAL;
+        if (ContainsStrategy(STRATEGY_TYPE_DPS))
+            viewStrategyFlags |= BotView::FLAG_DPS;
+        if (ContainsStrategy(STRATEGY_TYPE_RANGED))
+            viewStrategyFlags |= BotView::FLAG_RANGED;
+        if (HasStrategy("follow", BOT_STATE_NON_COMBAT))
+            viewStrategyFlags |= BotView::FLAG_FOLLOW;
+
+        viewSpecTab = AiFactory::GetPlayerSpecTab(bot);
+        viewLevel = bot->GetLevel();
+        viewStrategyChanges = strategyChanges;
+        viewStrategyFlagsValid = true;
+    }
+
+    if (!viewRpgTarget)
+    {
+        viewRpgTarget = aiObjectContext->GetValue<GuidPosition>("rpg target");
+        viewTravelTarget = aiObjectContext->GetValue<TravelTarget*>("travel target");
+        viewLastLongMove = aiObjectContext->GetValue<WorldPosition>("last long move");
+        viewRti = aiObjectContext->GetValue<std::string>("rti");
+        viewRtiCc = aiObjectContext->GetValue<std::string>("rti cc");
+        viewCurrentTarget = dynamic_cast<UnitManualSetValue*>(aiObjectContext->GetUntypedValue("current target"));
+        viewRtiCcTarget = dynamic_cast<UnitCalculatedValue*>(aiObjectContext->GetUntypedValue("rti cc target"));
+    }
+
+    BotView& view = viewSlots.BeginWrite();
+    view = BotView();
+    view.flags = BotView::FLAG_PUBLISHED | viewStrategyFlags;
+    view.specTab = viewSpecTab;
+
+    if (HasGameClientMaster())
+        view.flags |= BotView::FLAG_GAME_CLIENT_MASTER;
+    if (master == bot)
+        view.flags |= BotView::FLAG_SELF_BOT;
+    if (IsRealPlayer(master))
+        view.flags |= BotView::FLAG_REAL_PLAYER_MASTER;
+
+    for (uint8 type = 0; type < MAX_ACTIVITY_TYPE; ++type)
+        if (allowActive[type])
+            view.activityMask |= uint16(1u << type);
+
+    view.grouperType = static_cast<uint8>(GetGrouperType());
+    view.guilderType = static_cast<uint8>(GetGuilderType());
+
+    if (viewRpgTarget)
+        view.rpgTarget = viewRpgTarget->Get();
+    if (viewCurrentTarget)
+        view.currentTarget = viewCurrentTarget->GetGuid();
+    if (viewRtiCcTarget)
+        view.rtiCcTarget = viewRtiCcTarget->GetGuid();
+    if (viewRti)
+        view.rtiIndex = static_cast<int8>(RtiTargetValue::GetRtiIndex(viewRti->Get()));
+    if (viewRtiCc)
+        view.rtiCcIndex = static_cast<int8>(RtiTargetValue::GetRtiIndex(viewRtiCc->Get()));
+
+    if (TravelTarget* travel = viewTravelTarget ? viewTravelTarget->Get() : nullptr)
+    {
+        view.travelStatus = static_cast<uint8>(travel->getStatus());
+        view.travelDestination = travel->getDestination();
+        view.travelPoint = travel->getPosition();
+        if (travel->isGroupCopy())
+            view.flags |= BotView::FLAG_TRAVEL_GROUP_COPY;
+    }
+
+    if (viewLastLongMove)
+    {
+        WorldPosition const longMove = viewLastLongMove->Get();
+        if (longMove)
+        {
+            view.flags |= BotView::FLAG_LONG_MOVE;
+            view.longMoveMapId = longMove.GetMapId();
+            view.longMoveX = longMove.GetPositionX();
+            view.longMoveY = longMove.GetPositionY();
+            view.longMoveZ = longMove.GetPositionZ();
+            view.longMoveO = longMove.GetOrientation();
+        }
+    }
+
+    viewSlots.Publish();
+}
+
+bool PlayerbotAI::ViewedHasGameClientMaster()
+{
+    return CanReadContainers(bot) ? HasGameClientMaster()
+                                  : GetPublishedView().HasFlag(BotView::FLAG_GAME_CLIENT_MASTER);
+}
+
+bool PlayerbotAI::ViewedMasterIsRealPlayer()
+{
+    return CanReadContainers(bot) ? IsRealPlayer(master) : GetPublishedView().HasFlag(BotView::FLAG_REAL_PLAYER_MASTER);
+}
+
+bool PlayerbotAI::ViewedFollows()
+{
+    return CanReadContainers(bot) ? HasStrategy("follow", BOT_STATE_NON_COMBAT)
+                                  : GetPublishedView().HasFlag(BotView::FLAG_FOLLOW);
+}
+
+GrouperType PlayerbotAI::ViewedGrouperType()
+{
+    return CanReadContainers(bot) ? GetGrouperType() : static_cast<GrouperType>(GetPublishedView().grouperType);
+}
+
+GuilderType PlayerbotAI::ViewedGuilderType()
+{
+    return CanReadContainers(bot) ? GetGuilderType() : static_cast<GuilderType>(GetPublishedView().guilderType);
+}
+
+ObjectGuid PlayerbotAI::ViewedRpgTarget()
+{
+    if (!CanReadContainers(bot))
+        return GetPublishedView().rpgTarget;
+
+    return aiObjectContext->GetValue<GuidPosition>("rpg target")->Get();
 }
 
 void PlayerbotAI::HandleCommands()
@@ -1118,10 +1333,11 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
     // Whispers and party chat from other bots arrive on the speaker's thread
-    if (bot && fromPlayer && !CanReadNow(bot))
+    if (bot && fromPlayer && !CanWriteNow(bot))
     {
         std::lock_guard<std::mutex> lock(deferredInputLock);
         deferredCommands.push_back({type, text, fromPlayer->GetGUID()});
+        hasDeferredInput.store(true, std::memory_order_release);
         return;
     }
 
@@ -1303,10 +1519,11 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
         return;
 
     // Sent from a grid task that does not own the bot: the opcodes below write the bot and its AI state
-    if (!CanReadNow(bot))
+    if (!CanWriteNow(bot))
     {
         std::lock_guard<std::mutex> lock(deferredInputLock);
         deferredBotPackets.push_back(packet);
+        hasDeferredInput.store(true, std::memory_order_release);
         return;
     }
 
@@ -2136,10 +2353,12 @@ void PlayerbotAI::ResetStrategies(bool /*load*/)
 bool PlayerbotAI::IsRanged(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
+    bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return botAi->ContainsStrategy(STRATEGY_TYPE_RANGED);
+        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_RANGED)
+                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_RANGED);
 
-    int tab = AiFactory::GetPlayerSpecTab(player);
+    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
     switch (player->getClass())
     {
         case CLASS_DEATH_KNIGHT:
@@ -2181,7 +2400,7 @@ bool PlayerbotAI::IsCombo(Player* player)
 {
     // int tab = AiFactory::GetPlayerSpecTab(player);
     return player->getClass() == CLASS_ROGUE ||
-           (player->getClass() == CLASS_DRUID && CanReadNow(player) && player->HasAura(768));  // cat druid
+           (player->getClass() == CLASS_DRUID && CanReadContainers(player) && player->HasAura(768));  // cat druid
 }
 
 bool PlayerbotAI::IsRangedDps(Player* player, bool bySpec)
@@ -2529,14 +2748,17 @@ int32 PlayerbotAI::GetMeleeIndex(Player* player)
 bool PlayerbotAI::IsTank(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
+    bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return botAi->ContainsStrategy(STRATEGY_TYPE_TANK);
+        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_TANK)
+                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_TANK);
 
-    int tab = AiFactory::GetPlayerSpecTab(player);
+    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
     switch (player->getClass())
     {
         case CLASS_DEATH_KNIGHT:
-            if (tab == DEATH_KNIGHT_TAB_BLOOD || (CanReadNow(player) && player->HasAura(SPELL_DK_FROST_PRESENCE)))
+            if (tab == DEATH_KNIGHT_TAB_BLOOD ||
+                (CanReadContainers(player) && player->HasAura(SPELL_DK_FROST_PRESENCE)))
             {
                 return true;
             }
@@ -2556,7 +2778,7 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
         case CLASS_DRUID:
             if (tab == DRUID_TAB_FERAL && (player->GetShapeshiftForm() == FORM_BEAR ||
                                            player->GetShapeshiftForm() == FORM_DIREBEAR ||
-                                           (CanReadNow(player) && player->HasAura(16931))))
+                                           (CanReadContainers(player) && player->HasAura(16931))))
             {
                 return true;
             }
@@ -2568,10 +2790,12 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
 bool PlayerbotAI::IsHeal(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
+    bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return botAi->ContainsStrategy(STRATEGY_TYPE_HEAL);
+        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_HEAL)
+                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_HEAL);
 
-    int tab = AiFactory::GetPlayerSpecTab(player);
+    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
     switch (player->getClass())
     {
         case CLASS_PRIEST:
@@ -2605,10 +2829,12 @@ bool PlayerbotAI::IsHeal(Player* player, bool bySpec)
 bool PlayerbotAI::IsDps(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
+    bool const live = !botAi || CanReadContainers(player);
     if (!bySpec && botAi)
-        return botAi->ContainsStrategy(STRATEGY_TYPE_DPS);
+        return live ? botAi->ContainsStrategy(STRATEGY_TYPE_DPS)
+                    : botAi->GetPublishedView().HasFlag(BotView::FLAG_DPS);
 
-    int tab = AiFactory::GetPlayerSpecTab(player);
+    int tab = live ? AiFactory::GetPlayerSpecTab(player) : botAi->GetPublishedView().specTab;
     switch (player->getClass())
     {
         case CLASS_MAGE:
@@ -3861,7 +4087,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         return false;
 
     // a target in another task's area (far or stale group target) cannot be written this tick: no cast
-    if (!CanReadNow(target))
+    if (!CanWriteNow(target))
         return false;
 
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
@@ -4734,7 +4960,11 @@ bool IsSelfBot(Player* player)
 {
     // SelfBot: "player" has PlayerbotAI attached, and it has a master who is itself (player).
     PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-    return botAI && botAI->GetMaster() == player;
+    if (!botAI)
+        return false;
+
+    return PlayerbotAI::CanReadContainers(player) ? botAI->GetMaster() == player
+                                                  : botAI->GetPublishedView().HasFlag(BotView::FLAG_SELF_BOT);
 }
 
 // Same source as GetTeamId(true); TeamIdForRace() logs an error for non-playable races.
@@ -5032,15 +5262,17 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
                 PlayerbotAI* memberBotAI = GET_PLAYERBOT_AI(member);
 
                 // group member is a real player or owned by one — stay active
-                if (!memberBotAI || memberBotAI->HasGameClientMaster())
+                if (!memberBotAI || memberBotAI->ViewedHasGameClientMaster())
                     return true;
 
                 // if group leader (bot) is inactive, follow suit
                 if (group->IsLeader(member->GetGUID()))
                 {
-                    // a leader that another thread may be updating keeps its last answer instead of recomputing here
-                    bool const leaderActive = CanReadNow(member) ? memberBotAI->AllowActivity(PARTY_ACTIVITY)
-                                                                 : memberBotAI->allowActive[PARTY_ACTIVITY];
+                    // asking may recompute the leader's answer; a leader another thread may be updating gives the
+                    // answer of its bot view instead
+                    bool const leaderActive = CanWriteNow(member)
+                        ? memberBotAI->AllowActivity(PARTY_ACTIVITY)
+                        : memberBotAI->GetPublishedView().AllowsActivity(PARTY_ACTIVITY);
                     if (!leaderActive)
                         return false;
                 }

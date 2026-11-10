@@ -44,7 +44,7 @@ bool InviteToGroupAction::Invite(Player* inviter, Player* player)
     }
 
     // The handler writes both players and may create the inviter's group
-    if (!PlayerbotAI::CanReadNow(inviter) || !PlayerbotAI::CanReadNow(player))
+    if (!PlayerbotAI::CanWriteNow(inviter) || !PlayerbotAI::CanWriteNow(player))
     {
         PlayerbotWorldThreadProcessor::instance().QueueOperation(
             std::make_unique<GroupInviteOpcodeOperation>(inviter->GetGUID(), player->GetGUID()));
@@ -213,7 +213,7 @@ bool InviteGuildToGroupAction::Execute(Event /*event*/)
             continue;
 
         // the guild member may be anywhere: reading its AI values or inviting it from here is a far access
-        if (!PlayerbotAI::CanReadNow(player))
+        if (!PlayerbotAI::CanWriteNow(player))
             continue;
 
         PlayerbotAI* playerAi = GET_PLAYERBOT_AI(player);

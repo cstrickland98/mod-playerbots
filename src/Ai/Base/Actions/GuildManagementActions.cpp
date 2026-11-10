@@ -188,10 +188,12 @@ bool GuildManageNearbyAction::Execute(Event /*event*/)
 
         if (botAi)
         {
-            if (botAi->GetGuilderType() == GuilderType::SOLO && !botAi->HasGameClientMaster()) // Do not invite solo players.
+            // Do not invite solo players.
+            if (botAi->ViewedGuilderType() == GuilderType::SOLO && !botAi->ViewedHasGameClientMaster())
                 continue;
 
-            if (IsRealPlayer(botAi->GetMaster()) && !sRandomPlayerbotMgr.IsRandomBot(player)) // Do not invite bots that belong to an active player.
+            // Do not invite bots that belong to an active player.
+            if (botAi->ViewedMasterIsRealPlayer() && !sRandomPlayerbotMgr.IsRandomBot(player))
                 continue;
         }
 

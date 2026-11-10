@@ -77,7 +77,7 @@ void AttackersValue::AddAttackersOf(Group* group, std::unordered_set<Unit*>& tar
             Player* member = ObjectAccessor::FindPlayer(itr->guid);
             if (!member || !member->IsAlive() || member == bot || member->GetMapId() != bot->GetMapId() ||
                 ServerFacade::instance().GetDistance2d(bot, member) > sPlayerbotAIConfig.SightDistance ||
-                !PlayerbotAI::CanReadNow(member))
+                !PlayerbotAI::CanReadContainers(member))
                 continue;
 
             AddAttackersOf(member, targets);

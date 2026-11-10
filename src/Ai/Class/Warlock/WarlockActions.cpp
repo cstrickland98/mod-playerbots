@@ -336,8 +336,8 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
-                if (member && member->IsAlive() && PlayerbotAI::CanReadNow(member) && PlayerbotAI::IsTank(member) &&
-                    PlayerbotAI::IsMainTank(member) &&
+                if (member && member->IsAlive() && PlayerbotAI::CanReadContainers(member) &&
+                    PlayerbotAI::IsTank(member) && PlayerbotAI::IsMainTank(member) &&
                     !HasSoulstoneAura(member))
                 {
                     if (IsSoulstoneReserved(member->GetGUID(), now))
@@ -361,8 +361,8 @@ bool UseSoulstoneTankAction::Execute(Event /*event*/)
                 for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
                 {
                     Player* member = gref->GetSource();
-                    if (member && member->IsAlive() && PlayerbotAI::CanReadNow(member) && PlayerbotAI::IsTank(member) &&
-                        !HasSoulstoneAura(member))
+                    if (member && member->IsAlive() && PlayerbotAI::CanReadContainers(member) &&
+                        PlayerbotAI::IsTank(member) && !HasSoulstoneAura(member))
                     {
                         if (IsSoulstoneReserved(member->GetGUID(), now))
                             continue;  // Already being soulstoned
@@ -406,8 +406,8 @@ bool UseSoulstoneHealerAction::Execute(Event /*event*/)
             for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
             {
                 Player* member = gref->GetSource();
-                if (member && member->IsAlive() && PlayerbotAI::CanReadNow(member) && PlayerbotAI::IsHeal(member) &&
-                    !HasSoulstoneAura(member))
+                if (member && member->IsAlive() && PlayerbotAI::CanReadContainers(member) &&
+                    PlayerbotAI::IsHeal(member) && !HasSoulstoneAura(member))
                 {
                     {
                         if (IsSoulstoneReserved(member->GetGUID(), now))

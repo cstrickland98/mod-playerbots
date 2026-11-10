@@ -59,7 +59,7 @@ bool CastSunderArmorAction::isUseful()
             {
                 Player* member = ref->GetSource();
                 if (!member || member == bot || !member->IsAlive() || !member->IsInWorld() ||
-                    member->GetMapId() != bot->GetMapId() || !PlayerbotAI::CanReadNow(member))
+                    member->GetMapId() != bot->GetMapId() || !PlayerbotAI::CanReadContainers(member))
                 {
                     continue;
                 }
@@ -89,7 +89,7 @@ Unit* CastVigilanceAction::GetTarget()
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
-            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadNow(member))
+            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadContainers(member))
                 continue;
 
             // Same as trigger: early return if the bot's own Vigilance is already applied to a member.

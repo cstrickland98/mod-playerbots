@@ -53,7 +53,7 @@ uint8 ThreatValue::Calculate(Unit* target)
         for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
         {
             Player* player = gref->GetSource();
-            if (!player || !player->IsAlive() || player == bot || !PlayerbotAI::CanReadNow(player))
+            if (!player || !player->IsAlive() || player == bot || !PlayerbotAI::CanReadContainers(player))
                 continue;
 
             if (PlayerbotAI::IsTank(player))
@@ -70,8 +70,8 @@ uint8 ThreatValue::Calculate(Unit* target)
         return 0;
 
     // calculate normal threat for fleeing targets
-    bool fleeing = target->GetMotionMaster()->GetCurrentMovementGeneratorType() == FLEEING_MOTION_TYPE ||
-                   target->GetMotionMaster()->GetCurrentMovementGeneratorType() == TIMED_FLEEING_MOTION_TYPE;
+    MovementGeneratorType const targetMovement = target->GetMovementTypeRelaxed();
+    bool fleeing = targetMovement == FLEEING_MOTION_TYPE || targetMovement == TIMED_FLEEING_MOTION_TYPE;
 
     // return high threat if tank has no threat
     if (target->IsInCombat() && maxThreat <= 0 && botThreat <= 0 && hasTank && !fleeing)

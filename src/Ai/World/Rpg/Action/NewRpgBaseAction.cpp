@@ -39,6 +39,18 @@
 #include "Timer.h"
 #include "TravelMgr.h"
 #include "G3D/Vector2.h"
+#include <algorithm>
+
+namespace
+{
+    // A quest chosen for OrganizeQuestLog to drop
+    struct QuestDrop
+    {
+        uint16 slot;
+        uint32 questId;
+        QuestDropReason reason;
+    };
+}
 
 bool NewRpgBaseAction::MoveFarTo(WorldPosition dest)
 {
@@ -405,11 +417,16 @@ bool NewRpgBaseAction::IsWithinInteractionDist(Object* questGiver)
 
 bool NewRpgBaseAction::AcceptQuest(Quest const* quest, ObjectGuid guid)
 {
-    WorldPacket p(CMSG_QUESTGIVER_ACCEPT_QUEST);
-    uint32 unk1 = 0;
-    p << guid << quest->GetQuestId() << unk1;
-    p.rpos(0);
-    bot->GetSession()->HandleQuestgiverAcceptQuestOpcode(p);
+    // The quest giver handler runs the quest giver's script: in the bot's serial lane
+    uint32 const questId = quest->GetQuestId();
+    botAI->RunInSerialLane([guid, questId](Player* questBot, PlayerbotAI* /*questAI*/)
+    {
+        WorldPacket p(CMSG_QUESTGIVER_ACCEPT_QUEST);
+        uint32 unk1 = 0;
+        p << guid << questId << unk1;
+        p.rpos(0);
+        questBot->GetSession()->HandleQuestgiverAcceptQuestOpcode(p);
+    });
 
     return true;
 }
@@ -430,19 +447,16 @@ bool NewRpgBaseAction::TurnInQuest(Quest const* quest, ObjectGuid guid)
 
     bot->PlayDistanceSound(621);
 
-    WorldPacket p(CMSG_QUESTGIVER_CHOOSE_REWARD);
-    p << guid << quest->GetQuestId();
-    if (quest->GetRewChoiceItemsCount() <= 1)
+    uint32 const rewardIndex = quest->GetRewChoiceItemsCount() <= 1 ? 0 : BestRewardIndex(quest);
+
+    // The quest giver handler runs the quest giver's script: in the bot's serial lane
+    botAI->RunInSerialLane([guid, questID, rewardIndex](Player* questBot, PlayerbotAI* /*questAI*/)
     {
-        p << 0;
-        bot->GetSession()->HandleQuestgiverChooseRewardOpcode(p);
-    }
-    else
-    {
-        uint32 bestId = BestRewardIndex(quest);
-        p << bestId;
-        bot->GetSession()->HandleQuestgiverChooseRewardOpcode(p);
-    }
+        WorldPacket p(CMSG_QUESTGIVER_CHOOSE_REWARD);
+        p << guid << questID;
+        p << rewardIndex;
+        questBot->GetSession()->HandleQuestgiverChooseRewardOpcode(p);
+    });
 
     return true;
 }
@@ -505,7 +519,14 @@ bool NewRpgBaseAction::OrganizeQuestLog()
     if (freeSlotNum >= 2)
         return false;
 
-    int32 dropped = 0;
+    // The quests to drop are chosen here and dropped together, through the handler, in the bot's serial lane; a slot
+    // chosen once is not looked at again, as if it were already empty
+    std::vector<QuestDrop> drops;
+    auto chosen = [&drops](uint16 slot)
+    {
+        return std::any_of(drops.begin(), drops.end(), [slot](QuestDrop const& drop) { return drop.slot == slot; });
+    };
+
     // remove quests that not worth doing or not capable of doing
     for (uint16 i = 0; i < MAX_QUEST_LOG_SIZE; ++i)
     {
@@ -522,31 +543,18 @@ bool NewRpgBaseAction::OrganizeQuestLog()
             QuestDropReason const reason = !worthDoing    ? QuestDropReason::NotWorth
                                            : !capableDoing ? QuestDropReason::NotCapable
                                                            : QuestDropReason::Failed;
-            LOG_DEBUG("playerbots", "[New RPG] {} drop quest {}", bot->GetName(), questId);
-            WorldPacket packet(CMSG_QUESTLOG_REMOVE_QUEST);
-            packet << (uint8)i;
-            WorldPackets::Quest::QuestLogRemoveQuest removeQuest(std::move(packet));
-            removeQuest.Read();
-            bot->GetSession()->HandleQuestLogRemoveQuest(removeQuest);
-            if (botAI->GetMaster())
-                botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "new_rpg_quest_dropped",
-                    "Quest dropped %quest",
-                    {{"%quest", ChatHelper::FormatQuest(quest)}}));
-            botAI->RecordQuestDropped(questId, reason);
-            dropped++;
+            drops.push_back({i, questId, reason});
         }
     }
 
     // drop more than 8 quests at once to avoid repeated accept and drop
-    if (dropped >= 8)
-        return true;
+    bool const fewDropped = drops.size() < 8;
 
     // remove festival/class quests and quests in different zone
-    for (uint16 i = 0; i < MAX_QUEST_LOG_SIZE; ++i)
+    for (uint16 i = 0; fewDropped && i < MAX_QUEST_LOG_SIZE; ++i)
     {
         uint32 questId = bot->GetQuestSlotQuestId(i);
-        if (!questId)
+        if (!questId || chosen(i))
             continue;
 
         Quest const* quest = sObjectMgr->GetQuestTemplate(questId);
@@ -557,46 +565,44 @@ bool NewRpgBaseAction::OrganizeQuestLog()
         {
             QuestDropReason const reason = zoneOrSort < 0 ? QuestDropReason::ClassOrHoliday
                                                           : QuestDropReason::OtherZone;
-            LOG_DEBUG("playerbots", "[New RPG] {} drop quest {}", bot->GetName(), questId);
-            WorldPacket packet(CMSG_QUESTLOG_REMOVE_QUEST);
-            packet << (uint8)i;
-            WorldPackets::Quest::QuestLogRemoveQuest removeQuest(std::move(packet));
-            removeQuest.Read();
-            bot->GetSession()->HandleQuestLogRemoveQuest(removeQuest);
-            if (botAI->GetMaster())
-                botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                    "new_rpg_quest_dropped",
-                    "Quest dropped %quest",
-                    {{"%quest", ChatHelper::FormatQuest(quest)}}));
-            botAI->RecordQuestDropped(questId, reason);
-            dropped++;
+            drops.push_back({i, questId, reason});
         }
     }
 
-    if (dropped >= 8)
-        return true;
-
     // clear quests log
-    for (uint16 i = 0; i < MAX_QUEST_LOG_SIZE; ++i)
+    if (drops.size() < 8)
     {
-        uint32 questId = bot->GetQuestSlotQuestId(i);
-        if (!questId)
-            continue;
-
-        Quest const* quest = sObjectMgr->GetQuestTemplate(questId);
-        LOG_DEBUG("playerbots", "[New RPG] {} drop quest {}", bot->GetName(), questId);
-        WorldPacket packet(CMSG_QUESTLOG_REMOVE_QUEST);
-        packet << (uint8)i;
-        WorldPackets::Quest::QuestLogRemoveQuest removeQuest(std::move(packet));
-        removeQuest.Read();
-        bot->GetSession()->HandleQuestLogRemoveQuest(removeQuest);
-        if (botAI->GetMaster())
-            botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-                "new_rpg_quest_dropped",
-                "Quest dropped %quest",
-                {{"%quest", ChatHelper::FormatQuest(quest)}}));
-        botAI->RecordQuestDropped(questId, QuestDropReason::LogFull);
+        for (uint16 i = 0; i < MAX_QUEST_LOG_SIZE; ++i)
+        {
+            uint32 questId = bot->GetQuestSlotQuestId(i);
+            if (questId && !chosen(i))
+                drops.push_back({i, questId, QuestDropReason::LogFull});
+        }
     }
+
+    botAI->RunInSerialLane([drops](Player* questBot, PlayerbotAI* questAI)
+    {
+        for (QuestDrop const& drop : drops)
+        {
+            // queued, the slot may have changed since it was chosen
+            if (questBot->GetQuestSlotQuestId(drop.slot) != drop.questId)
+                continue;
+
+            Quest const* quest = sObjectMgr->GetQuestTemplate(drop.questId);
+            LOG_DEBUG("playerbots", "[New RPG] {} drop quest {}", questBot->GetName(), drop.questId);
+            WorldPacket packet(CMSG_QUESTLOG_REMOVE_QUEST);
+            packet << (uint8)drop.slot;
+            WorldPackets::Quest::QuestLogRemoveQuest removeQuest(std::move(packet));
+            removeQuest.Read();
+            questBot->GetSession()->HandleQuestLogRemoveQuest(removeQuest);
+            if (questAI->GetMaster())
+                questAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+                    "new_rpg_quest_dropped",
+                    "Quest dropped %quest",
+                    {{"%quest", ChatHelper::FormatQuest(quest)}}));
+            questAI->RecordQuestDropped(drop.questId, drop.reason);
+        }
+    });
 
     return true;
 }

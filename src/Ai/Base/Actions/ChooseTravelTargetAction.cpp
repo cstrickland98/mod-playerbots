@@ -423,20 +423,43 @@ bool ChooseTravelTargetAction::SetGroupTarget(TravelTarget* target)
         if (!playerBotAI->GetAiObjectContext())
             continue;
 
-        TravelTarget* groupTarget = playerBotAI->GetAiObjectContext()->GetValue<TravelTarget*>("travel target")->Get();
+        TravelDestination* destination = nullptr;
+        WorldPosition* point = nullptr;
+        if (PlayerbotAI::CanWriteNow(player))
+        {
+            TravelTarget* groupTarget =
+                playerBotAI->GetAiObjectContext()->GetValue<TravelTarget*>("travel target")->Get();
 
-        if (groupTarget->isGroupCopy())
+            if (groupTarget->isGroupCopy())
+                continue;
+
+            if (!groupTarget->isActive())
+                continue;
+
+            destination = groupTarget->getDestination();
+            point = groupTarget->getPosition();
+        }
+        else
+        {
+            // Asking a travel target whether it is active may expire it: a member another thread may be updating
+            // answers from its bot view, as of the end of its last update
+            BotView const view = playerBotAI->GetPublishedView();
+            if (view.HasFlag(BotView::FLAG_TRAVEL_GROUP_COPY))
+                continue;
+
+            if (view.travelStatus != TRAVEL_STATUS_TRAVEL && view.travelStatus != TRAVEL_STATUS_WORK &&
+                view.travelStatus != TRAVEL_STATUS_COOLDOWN)
+                continue;
+
+            destination = view.travelDestination;
+            point = view.travelPoint;
+        }
+
+        if (!destination || !destination->isActive(bot) || destination->getName() == "RpgTravelDestination")
             continue;
 
-        if (!groupTarget->isActive())
-            continue;
-
-        if (!groupTarget->getDestination()->isActive(bot) ||
-            groupTarget->getDestination()->getName() == "RpgTravelDestination")
-            continue;
-
-        activeDestinations.push_back(groupTarget->getDestination());
-        activePoints.push_back(groupTarget->getPosition());
+        activeDestinations.push_back(destination);
+        activePoints.push_back(point);
     }
 
     if (!getBestDestination(&activeDestinations, &activePoints))

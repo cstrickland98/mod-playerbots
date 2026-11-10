@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PLAYERBOTAI_H
 #define PLAYERBOTS_PLAYERBOTAI_H
 
+#include "BotView.h"
 #include "Chat.h"
 #include "ChatFilter.h"
 #include "ChatHelper.h"
@@ -24,8 +25,11 @@
 #include "SpellAuras.h"
 #include "Util.h"
 #include "WorldPacket.h"
+#include <atomic>
+#include <functional>
 #include <mutex>
 #include <stack>
+#include <type_traits>
 #include <unordered_set>
 
 class Action;
@@ -38,12 +42,16 @@ class ExternalEventHelper;
 class Group;
 class ReactionEngine;
 class Gameobject;
+class GuidPosition;
 class Item;
 class Player;
 class PlayerbotMgr;
 class Spell;
 class SpellInfo;
+class TravelTarget;
 class Unit;
+class UnitCalculatedValue;
+class UnitManualSetValue;
 class WorldObject;
 class WorldPosition;
 
@@ -419,8 +427,76 @@ public:
     void HandleCommand(uint32 type, std::string const text, Player* fromPlayer);
     void QueueChatResponse(const ChatQueuedReply reply);
     void HandleBotOutgoingPacket(WorldPacket const& packet);
-    // False while the object is in a grid that another thread of its map may be updating
-    static bool CanReadNow(WorldObject const* object);
+    // Whether the calling thread may read the object's containers (auras, current spell, motion master) and another
+    // bot's AI: MapThreading::CanReadContainers. Always true with one thread per map. Anything else of a far object is
+    // read through its published fields (GetPublished*), and of a far bot through its view (GetPublishedView).
+    static bool CanReadContainers(WorldObject const* object);
+    // Whether the calling thread may change the object now: false while the object is in a grid that another thread
+    // of its map may be updating. Always true with one thread per map.
+    static bool CanWriteNow(WorldObject const* object);
+    // The earlier name of CanWriteNow, kept for the callers not converted yet
+    static bool CanReadNow(WorldObject const* object) { return CanWriteNow(object); }
+
+    // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanWriteNow; always with
+    // one thread per map), otherwise at the start of the bot's next update, on the thread that updates it. For writes
+    // to another bot's AI (its values, strategies, commands, packets). fn captures values and GUIDs, never object
+    // pointers. False when the player is not a bot (fn does not run).
+    template <class Fn>
+    static bool PostToBot(Player* target, Fn&& fn)
+    {
+        PlayerbotAI* targetAI = FindBotAI(target);
+        if (!targetAI)
+            return false;
+
+        if (CanWriteNow(target))
+            fn(targetAI);
+        else
+            targetAI->QueuePost(std::function<void(PlayerbotAI*)>(std::forward<Fn>(fn)));
+
+        return true;
+    }
+    // PostToBot for a bot known by GUID, on any map; false when no connected bot has that GUID
+    static bool PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotAI*)> fn);
+
+    // Runs fn(bot, botAI) for this bot in the map's serial lane: now when the map is not in a colour pass (always with
+    // one thread per map), otherwise at the end of the running pass (Map::AtPassEnd), on the map's thread, while no
+    // grid task runs. For a packet handler whose result the next lines read (gossip, quest giver, release spirit,
+    // taxi): the handler and those lines go in fn together. Such handlers reach creature scripts and other objects of
+    // this map, which the end of the pass may change; world-state handlers (group, guild, LFG, mail) go through
+    // PlayerbotWorldThreadProcessor instead. fn captures values and GUIDs, never object pointers (not even the calling
+    // action's this): queued, it runs only while the bot is still in the world, found again by GUID.
+    // Returns fn's result when it ran now (true for a void fn), and true when it was queued.
+    template <class Fn>
+    bool RunInSerialLane(Fn&& fn)
+    {
+        if (CanRunSerialNow())
+        {
+            if constexpr (std::is_void_v<std::invoke_result_t<Fn&, Player*, PlayerbotAI*>>)
+            {
+                fn(bot, this);
+                return true;
+            }
+            else
+                return static_cast<bool>(fn(bot, this));
+        }
+
+        QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)>(std::forward<Fn>(fn)));
+        return true;
+    }
+
+    // The view this bot published at the end of its last update, for other bots (BotView.h); any thread
+    [[nodiscard]] BotView GetPublishedView() const { return viewSlots.Read(); }
+    // Counts this bot's updates: odd while one runs, so a value may keep a unit it resolved for the rest of the update
+    [[nodiscard]] uint32 GetUpdateSerial() const { return updateSerial; }
+
+    // State of this bot read by code running for another bot: the live answer when the caller may read this bot
+    // (CanReadContainers; always with one thread per map), otherwise the answer of the bot's published view
+    bool ViewedHasGameClientMaster();
+    bool ViewedMasterIsRealPlayer();
+    bool ViewedFollows();   // HasStrategy("follow", BOT_STATE_NON_COMBAT)
+    GrouperType ViewedGrouperType();
+    GuilderType ViewedGuilderType();
+    ObjectGuid ViewedRpgTarget();
     void HandleMasterIncomingPacket(WorldPacket const& packet);
     void HandleMasterOutgoingPacket(WorldPacket const& packet);
     // True if bots react to this packet from / to their master
@@ -666,6 +742,16 @@ private:
     Item* FindItemInInventory(std::function<bool(ItemTemplate const*)> checkItem) const;
     void HandleCommands();
     void HandleDeferredInput();
+    // The lookup behind PostToBot; nullptr when the player is not a bot
+    static PlayerbotAI* FindBotAI(Player* player);
+    // Queues fn for the start of this bot's next update (PostToBot); any thread
+    void QueuePost(std::function<void(PlayerbotAI*)> fn);
+    // Whether RunInSerialLane runs fn now: no colour pass of the bot's map is running
+    bool CanRunSerialNow() const;
+    void QueueInSerialLane(std::function<void(Player*, PlayerbotAI*)> fn);
+    // Fills and publishes the bot view at the end of each update, only when colour passes are configured
+    // (MapThreading::ColourPassesConfigured)
+    void PublishView();
     void HandleCommand(uint32 type, std::string const& text, Player& fromPlayer, const uint32 lang = LANG_UNIVERSAL);
     inline bool IsValidUnit(Unit const* unit) const
     {
@@ -698,6 +784,8 @@ protected:
     std::mutex deferredInputLock;
     std::vector<WorldPacket> deferredBotPackets;
     std::vector<DeferredCommand> deferredCommands;
+    std::vector<std::function<void(PlayerbotAI*)>> deferredPosts;  // PostToBot
+    std::atomic<bool> hasDeferredInput{false};  // set under deferredInputLock; lets an update skip the lock
     PacketHandlingHelper botOutgoingPacketHandlers;
     PacketHandlingHelper masterIncomingPacketHandlers;
     PacketHandlingHelper masterOutgoingPacketHandlers;
@@ -714,6 +802,23 @@ protected:
     Position jumpDestination = Position();
     uint32 nextTransportCheck = 0;
     bool spellInterruptRequested = false;
+
+    // Bot view (BotView.h)
+    uint32 updateSerial = 0;
+    BotViewSlots viewSlots;
+    uint32 viewStrategyChanges = 0;  // sum of the engines' GetStrategyChanges when viewStrategyFlags was computed
+    uint32 viewStrategyFlags = 0;    // the BotView flags derived from strategies
+    uint8 viewSpecTab = 0;           // AiFactory::GetPlayerSpecTab, computed with viewStrategyFlags
+    uint8 viewLevel = 0;             // the bot's level then: talents change with it
+    bool viewStrategyFlagsValid = false;
+    // The values the view copies, looked up on the first publish; unqualified values live as long as the context
+    Value<GuidPosition>* viewRpgTarget = nullptr;
+    Value<TravelTarget*>* viewTravelTarget = nullptr;
+    Value<WorldPosition>* viewLastLongMove = nullptr;
+    Value<std::string>* viewRti = nullptr;
+    Value<std::string>* viewRtiCc = nullptr;
+    UnitManualSetValue* viewCurrentTarget = nullptr;
+    UnitCalculatedValue* viewRtiCcTarget = nullptr;
 };
 
 #endif

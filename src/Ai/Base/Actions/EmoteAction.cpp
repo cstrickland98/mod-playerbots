@@ -806,8 +806,13 @@ bool TalkAction::Execute(Event /*event*/)
     if (target)
     {
         if (Player* player = dynamic_cast<Player*>(target))
-            if (PlayerbotAI* playerBotAI = GET_PLAYERBOT_AI(player))
-                playerBotAI->GetAiObjectContext()->GetValue<ObjectGuid>("talk target")->Set(bot->GetGUID());
+        {
+            ObjectGuid const botGuid = bot->GetGUID();
+            PlayerbotAI::PostToBot(player, [botGuid](PlayerbotAI* playerBotAI)
+            {
+                playerBotAI->GetAiObjectContext()->GetValue<ObjectGuid>("talk target")->Set(botGuid);
+            });
+        }
 
         context->GetValue<ObjectGuid>("talk target")->Set(target->GetGUID());
         return Emote(target, GetRandomEmote(target, true), true);

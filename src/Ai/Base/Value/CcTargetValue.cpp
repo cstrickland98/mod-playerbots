@@ -68,7 +68,7 @@ public:
             for (Group::member_citerator itr = groupSlot.begin(); itr != groupSlot.end(); itr++)
             {
                 Player* member = ObjectAccessor::FindPlayer(itr->guid);
-                if (!member || !member->IsAlive() || member == bot || !PlayerbotAI::CanReadNow(member))
+                if (!member || !member->IsAlive() || member == bot || !PlayerbotAI::CanReadContainers(member))
                     continue;
 
                 if (!PlayerbotAI::IsTank(member))

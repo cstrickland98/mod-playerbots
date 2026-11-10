@@ -37,7 +37,7 @@ bool VigilanceTrigger::IsActive()
         for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
             Player* member = ref->GetSource();
-            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadNow(member))
+            if (!member || member == bot || !member->IsAlive() || !PlayerbotAI::CanReadContainers(member))
                 continue;
 
             // The action casts Vigilance on dps, but the trigger fails if any party member has

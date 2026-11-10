@@ -9,14 +9,13 @@
 
 Unit* CurrentTargetValue::Get()
 {
-    if (selection.IsEmpty())
+    Unit* unit = UnitManualSetValue::Get();
+    // The bot's target is on the bot's map: a player who left it is no target
+    if (!unit || unit->FindMap() != bot->FindMap())
         return nullptr;
 
-    Unit* unit = ObjectAccessor::GetUnit(*bot, selection);
     // if (unit && !bot->IsWithinLOSInMap(unit))
     //     return nullptr;
 
     return unit;
 }
-
-void CurrentTargetValue::Set(Unit* target) { selection = target ? target->GetGUID() : ObjectGuid::Empty; }

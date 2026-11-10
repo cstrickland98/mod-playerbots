@@ -4630,14 +4630,14 @@ bool BGTactics::atFlag(std::vector<BattleBotPath const*> const& vPaths, std::vec
         {
             if (Unit* pFriend = botAI->GetUnit(guid))
             {
-                // Check if they're casting or channeling the capture spell
-                Spell* spell = pFriend->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-                if (!spell)
+                // Check if they're casting or channeling the capture spell; the ids only, readable from any thread
+                uint32 castId = pFriend->GetCurrentSpellIdRelaxed(CURRENT_GENERIC_SPELL);
+                if (!castId)
                 {
-                    spell = pFriend->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+                    castId = pFriend->GetCurrentSpellIdRelaxed(CURRENT_CHANNELED_SPELL);
                 }
 
-                if (spell && spell->m_spellInfo && spell->m_spellInfo->Id == SPELL_CAPTURE_BANNER)
+                if (castId == SPELL_CAPTURE_BANNER)
                 {
                     numCapturing++;
                     capturingPlayer = pFriend;

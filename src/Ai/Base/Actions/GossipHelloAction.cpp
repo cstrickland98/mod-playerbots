@@ -34,7 +34,7 @@ bool GossipHelloAction::Execute(Event event)
     return Execute(guid, menuToSelect, false);
 }
 
-void GossipHelloAction::TellGossipText(uint32 textId)
+void GossipHelloAction::TellGossipText(PlayerbotAI* talkerAI, uint32 textId)
 {
     if (!textId)
         return;
@@ -45,26 +45,26 @@ void GossipHelloAction::TellGossipText(uint32 textId)
         {
             std::string const text0 = text->Options[i].Text_0;
             if (!text0.empty())
-                botAI->TellMasterNoFacing(text0);
+                talkerAI->TellMasterNoFacing(text0);
 
             std::string const text1 = text->Options[i].Text_1;
             if (!text1.empty())
-                botAI->TellMasterNoFacing(text1);
+                talkerAI->TellMasterNoFacing(text1);
         }
     }
 }
 
-void GossipHelloAction::TellGossipMenus()
+void GossipHelloAction::TellGossipMenus(Player* talker, PlayerbotAI* talkerAI)
 {
-    if (!bot->PlayerTalkClass)
+    if (!talker->PlayerTalkClass)
         return;
 
-    Creature* pCreature = bot->GetNPCIfCanInteractWith(GetMaster()->GetTarget(), UNIT_NPC_FLAG_NONE);
-    GossipMenu& menu = bot->PlayerTalkClass->GetGossipMenu();
+    Creature* pCreature = talker->GetNPCIfCanInteractWith(talkerAI->GetMaster()->GetTarget(), UNIT_NPC_FLAG_NONE);
+    GossipMenu& menu = talker->PlayerTalkClass->GetGossipMenu();
     if (pCreature)
     {
-        uint32 textId = bot->GetGossipTextId(menu.GetMenuId(), pCreature);
-        TellGossipText(textId);
+        uint32 textId = talker->GetGossipTextId(menu.GetMenuId(), pCreature);
+        TellGossipText(talkerAI, textId);
     }
 
     GossipMenuItemContainer const& items = menu.GetMenuItems();
@@ -73,31 +73,8 @@ void GossipHelloAction::TellGossipMenus()
         GossipMenuItem const* item = &(iter->second);
         std::ostringstream out;
         out << "[" << iter->first << "] " << item->Message;
-        botAI->TellMasterNoFacing(out.str());
+        talkerAI->TellMasterNoFacing(out.str());
     }
-}
-
-bool GossipHelloAction::ProcessGossip(int32 menuToSelect, bool silent)
-{
-    GossipMenu& menu = bot->PlayerTalkClass->GetGossipMenu();
-    if (menuToSelect != -1 && !menu.GetItem(menuToSelect))
-    {
-        if (!silent)
-            botAI->TellError("Unknown gossip option");
-        return false;
-    }
-
-    WorldPacket p;
-    std::string code;
-    p << GetMaster()->GetTarget();
-    p << menu.GetMenuId() << menuToSelect;
-    p << code;
-    bot->GetSession()->HandleGossipSelectOptionOpcode(p);
-
-    if (!silent)
-        TellGossipMenus();
-
-    return true;
 }
 
 bool GossipHelloAction::Execute(ObjectGuid guid, int32 menuToSelect, bool silent)
@@ -105,48 +82,68 @@ bool GossipHelloAction::Execute(ObjectGuid guid, int32 menuToSelect, bool silent
     if (!guid)
         return false;
 
-    Creature* pCreature = bot->GetNPCIfCanInteractWith(guid, UNIT_NPC_FLAG_NONE);
-    if (!pCreature)
+    // The gossip handlers run the creature's gossip script, and the lines after them read the menu they built: all of
+    // it in the bot's serial lane. Queued, the action counts as done.
+    return botAI->RunInSerialLane([guid, menuToSelect, silent](Player* talker, PlayerbotAI* talkerAI)
     {
-        LOG_DEBUG("playerbots",
-                  "[PlayerbotMgr]: HandleMasterIncomingPacket - Received  CMSG_GOSSIP_HELLO {} not found or you can't "
-                  "interact with him.",
-                  guid.ToString().c_str());
-        return false;
-    }
-
-    GossipMenuItemsMapBounds pMenuItemBounds =
-        sObjectMgr->GetGossipMenuItemsMapBounds(pCreature->GetCreatureTemplate()->GossipMenuId);
-    if (pMenuItemBounds.first == pMenuItemBounds.second)
-        return false;
-
-    if (menuToSelect == -1)
-    {
-        WorldPacket p1;
-        p1 << guid;
-        bot->GetSession()->HandleGossipHelloOpcode(p1);
-        bot->SetFacingToObject(pCreature);
-
-        if (!silent)
+        Creature* pCreature = talker->GetNPCIfCanInteractWith(guid, UNIT_NPC_FLAG_NONE);
+        if (!pCreature)
         {
-            std::ostringstream out;
-            out << "--- " << pCreature->GetName() << " ---";
-            botAI->TellMasterNoFacing(out.str());
-            TellGossipMenus();
-        }
-    }
-    else if (!bot->PlayerTalkClass)
-    {
-        if (!silent)
-            botAI->TellError("I need to talk first");
-        return false;
-    }
-    else
-    {
-        if (!ProcessGossip(menuToSelect, silent))
+            LOG_DEBUG("playerbots",
+                      "[PlayerbotMgr]: HandleMasterIncomingPacket - Received  CMSG_GOSSIP_HELLO {} not found or you "
+                      "can't interact with him.",
+                      guid.ToString().c_str());
             return false;
-    }
+        }
 
-    bot->TalkedToCreature(pCreature->GetEntry(), pCreature->GetGUID());
-    return true;
+        GossipMenuItemsMapBounds pMenuItemBounds =
+            sObjectMgr->GetGossipMenuItemsMapBounds(pCreature->GetCreatureTemplate()->GossipMenuId);
+        if (pMenuItemBounds.first == pMenuItemBounds.second)
+            return false;
+
+        if (menuToSelect == -1)
+        {
+            WorldPacket p1;
+            p1 << guid;
+            talker->GetSession()->HandleGossipHelloOpcode(p1);
+            talker->SetFacingToObject(pCreature);
+
+            if (!silent)
+            {
+                std::ostringstream out;
+                out << "--- " << pCreature->GetName() << " ---";
+                talkerAI->TellMasterNoFacing(out.str());
+                TellGossipMenus(talker, talkerAI);
+            }
+        }
+        else if (!talker->PlayerTalkClass)
+        {
+            if (!silent)
+                talkerAI->TellError("I need to talk first");
+            return false;
+        }
+        else
+        {
+            GossipMenu& menu = talker->PlayerTalkClass->GetGossipMenu();
+            if (!menu.GetItem(menuToSelect))
+            {
+                if (!silent)
+                    talkerAI->TellError("Unknown gossip option");
+                return false;
+            }
+
+            WorldPacket p;
+            std::string code;
+            p << talkerAI->GetMaster()->GetTarget();
+            p << menu.GetMenuId() << menuToSelect;
+            p << code;
+            talker->GetSession()->HandleGossipSelectOptionOpcode(p);
+
+            if (!silent)
+                TellGossipMenus(talker, talkerAI);
+        }
+
+        talker->TalkedToCreature(pCreature->GetEntry(), pCreature->GetGUID());
+        return true;
+    });
 }

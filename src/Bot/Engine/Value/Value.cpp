@@ -5,7 +5,10 @@
  */
 
 #include "Value.h"
+#include "Map.h"
+#include "ObjectAccessor.h"
 #include "PerfMonitor.h"
+#include "Pet.h"
 #include "Playerbots.h"
 #include "Timer.h"
 
@@ -119,39 +122,89 @@ std::string const ObjectGuidListCalculatedValue::Format()
     return out.str();
 }
 
-Unit* UnitCalculatedValue::Get()
+void UnitValueRef::Store(Unit* storedUnit, uint32 updateSerial)
 {
-    if (checkInterval < 2)
-    {
-        PerfMonitorOperation* pmo = sPerfMonitor.start(
-            PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
-        value = Calculate();
-        if (pmo)
-            pmo->finish();
-    }
-    else
-    {
-        time_t now = getMSTime();
-        if (!lastCheckTime || now - lastCheckTime >= checkInterval)
-        {
-            lastCheckTime = now;
-            PerfMonitorOperation* pmo = sPerfMonitor.start(
-                PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
-            value = Calculate();
-            if (pmo)
-                pmo->finish();
-        }
-    }
-    // Prevent crashing by InWorld check
-    if (value && value->IsInWorld())
-        return value;
-    return nullptr;
+    guid = storedUnit ? storedUnit->GetGUID() : ObjectGuid::Empty;
+    unit = storedUnit;
+    serial = updateSerial;
 }
 
-Unit* UnitManualSetValue::Get()
+Unit* UnitValueRef::Resolve(PlayerbotAI* botAI)
 {
+    if (guid.IsEmpty())
+        return nullptr;
+
+    uint32 const currentSerial = botAI ? botAI->GetUpdateSerial() : 0;
+    if (!(currentSerial & 1) || serial != currentSerial)
+    {
+        // A player on any map, as the pointer kept before allowed (group members); anything else on the bot's map,
+        // the only map whose objects the bot's thread may reach
+        Player* bot = botAI ? botAI->GetBot() : nullptr;
+        Map* map = bot ? bot->FindMap() : nullptr;
+        if (guid.IsPlayer())
+            unit = ObjectAccessor::FindPlayer(guid);
+        else if (!map)
+            unit = nullptr;
+        else if (guid.IsPet())
+            unit = map->GetPet(guid);
+        else
+            unit = map->GetCreature(guid);
+
+        serial = currentSerial;
+    }
+
     // Prevent crashing by InWorld check
-    if (value && value->IsInWorld())
-        return value;
-    return nullptr;
+    return unit && unit->IsInWorld() ? unit : nullptr;
 }
+
+Unit* UnitCalculatedValue::Get()
+{
+    if (checkInterval >= 2)
+    {
+        time_t now = getMSTime();
+        if (lastCheckTime && now - lastCheckTime < checkInterval)
+            return unitRef.Resolve(botAI);
+
+        lastCheckTime = now;
+    }
+
+    PerfMonitorOperation* pmo = sPerfMonitor.start(
+        PERF_MON_VALUE, this->getName(), this->context ? &this->context->performanceStack : nullptr);
+    Unit* unit = Calculate();
+    if (pmo)
+        pmo->finish();
+
+    unitRef.Store(unit, botAI ? botAI->GetUpdateSerial() : 0);
+    // Prevent crashing by InWorld check
+    return unit && unit->IsInWorld() ? unit : nullptr;
+}
+
+Unit* UnitCalculatedValue::LazyGet()
+{
+    if (!lastCheckTime)
+        return Get();
+
+    return unitRef.Resolve(botAI);
+}
+
+Unit*& UnitCalculatedValue::RefGet()
+{
+    value = Get();
+    return value;
+}
+
+void UnitCalculatedValue::Set(Unit* unit) { unitRef.Store(unit, botAI ? botAI->GetUpdateSerial() : 0); }
+
+Unit* UnitManualSetValue::Get() { return unitRef.Resolve(botAI); }
+
+Unit* UnitManualSetValue::LazyGet() { return unitRef.Resolve(botAI); }
+
+Unit*& UnitManualSetValue::RefGet()
+{
+    value = Get();
+    return value;
+}
+
+void UnitManualSetValue::Set(Unit* unit) { unitRef.Store(unit, botAI ? botAI->GetUpdateSerial() : 0); }
+
+void UnitManualSetValue::Reset() { unitRef.Store(defaultValue, botAI ? botAI->GetUpdateSerial() : 0); }

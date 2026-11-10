@@ -1182,8 +1182,17 @@ bool MovementAction::Follow(Unit* target, float distance, float angle)
             {
                 WorldPosition botPos(bot);
                 WorldPosition tarPos(target);
-                WorldPosition longMove =
-                    targetBotAI->GetAiObjectContext()->GetValue<WorldPosition>("last long move")->Get();
+                WorldPosition longMove;
+                if (PlayerbotAI::CanReadContainers(pTarget))
+                    longMove = targetBotAI->GetAiObjectContext()->GetValue<WorldPosition>("last long move")->Get();
+                else
+                {
+                    // a bot another thread may be updating: its last long move as of the end of its last update
+                    BotView const view = targetBotAI->GetPublishedView();
+                    if (view.HasFlag(BotView::FLAG_LONG_MOVE))
+                        longMove = WorldPosition(view.longMoveMapId, view.longMoveX, view.longMoveY, view.longMoveZ,
+                                                 view.longMoveO);
+                }
 
                 if (longMove)
                 {
@@ -1199,7 +1208,9 @@ bool MovementAction::Follow(Unit* target, float distance, float angle)
             }
             else
             {
-                if (pTarget->HasUnitState(UNIT_STATE_IN_FLIGHT))  // Move to where the player is flying to.
+                // Move to where the player is flying to; the flight path is known only to the thread that may read
+                // the player's motion master
+                if (pTarget->HasUnitState(UNIT_STATE_IN_FLIGHT) && PlayerbotAI::CanReadContainers(pTarget))
                 {
                     TaxiPathNodeList const& tMap =
                         static_cast<FlightPathMovementGenerator*>(pTarget->GetMotionMaster()->top())->GetPath();

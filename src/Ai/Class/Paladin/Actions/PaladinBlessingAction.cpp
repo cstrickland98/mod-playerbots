@@ -104,7 +104,8 @@ void PaladinBlessingPlanner::ProcessMember(
     std::unordered_map<uint8, ClassGroup>& classGroups, bool& renewedHopePresent, bool& recentLogin)
 {
     // a member another thread may be updating is skipped like one on another map
-    if (!member || !member->IsInWorld() || member->GetMap() != _bot->GetMap() || !PlayerbotAI::CanReadNow(member))
+    if (!member || !member->IsInWorld() || member->GetMap() != _bot->GetMap() ||
+        !PlayerbotAI::CanReadContainers(member))
         return;
 
     if (ai::buff::IsWithinPostLoginBuffGrace(member))
