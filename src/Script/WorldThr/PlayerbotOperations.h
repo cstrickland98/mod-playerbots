@@ -21,6 +21,7 @@
 #include "PlayerbotOperation.h"
 #include "PlayerbotRepository.h"
 #include "Playerbots.h"
+#include "Random.h"
 #include "RandomBotLevelMgr.h"
 #include "RandomPlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
@@ -210,6 +211,62 @@ private:
     ObjectGuid m_botGuid;
     ObjectGuid m_inviterGuid;
     std::function<void(PlayerbotAI*)> m_onJoined;
+};
+
+// Guild charter turn-in through the bot's session handler: creating the guild writes the guild store and adds every
+// signer, wherever it stands. A bot that founded its guild then gets an emblem and lets veterans invite.
+class GuildTurnInPetitionOperation : public PlayerbotOperation
+{
+public:
+    GuildTurnInPetitionOperation(ObjectGuid botGuid, ObjectGuid petitionGuid)
+        : m_botGuid(botGuid), m_petitionGuid(petitionGuid)
+    {
+    }
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        if (!bot || !bot->GetSession() || bot->GetGuildId())
+            return false;
+
+        WorldPacket data(CMSG_TURN_IN_PETITION, 8);
+        data << m_petitionGuid;
+        // mt-check: allow MT050 world-thread operation: no map is updating
+        bot->GetSession()->HandleTurnInPetitionOpcode(data);
+
+        Guild* guild = bot->GetGuildId() ? sGuildMgr->GetGuildById(bot->GetGuildId()) : nullptr;
+        if (!guild)
+            return false;
+
+        // Guild::HandleSetEmblem charges EMBLEM_PRICE (10 gold): top the bot up to it
+        static constexpr uint32 REQUIRED = 10 * GOLD;
+        uint32 const have = bot->GetMoney();
+        if (have < REQUIRED)
+            bot->ModifyMoney(int32(REQUIRED - have));
+
+        uint32 const bg = urand(0, 51);
+        uint32 const bc = urand(0, 17);
+        uint32 const cl = urand(0, 17);
+        uint32 const br = urand(0, 7);
+        uint32 const st = urand(0, 180);
+        EmblemInfo emblemInfo(st, cl, br, bc, bg);
+        guild->HandleSetEmblem(emblemInfo);
+
+        // LANG_GUILD_VETERAN -> can invite
+        guild->HandleSetRankInfo(2, {}, GR_RIGHT_GCHATLISTEN | GR_RIGHT_GCHATSPEAK | GR_RIGHT_INVITE);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    std::string GetName() const override { return "GuildTurnInPetition"; }
+
+    bool MustHappen() const override { return true; }
+
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid); }
+
+private:
+    ObjectGuid m_botGuid;
+    ObjectGuid m_petitionGuid;
 };
 
 // Remove member from group
