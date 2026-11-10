@@ -13,6 +13,7 @@
 #include "PlayerbotAIConfig.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
+#include "Timer.h"
 #include "Unit.h"
 #include "Value.h"
 
@@ -306,12 +307,17 @@ namespace ai::spell
         if (!category)
             return false;
 
-        for (auto const& [cooldownSpellId, cooldown] : bot->GetSpellCooldownMap())
+        // an active cooldown of the same category (one whose end lies ahead, as GetSpellCooldownDelay counts)
+        return bot->WithSpellCooldowns([category](SpellCooldowns const& cooldowns)
         {
-            if (cooldown.category == category && bot->GetSpellCooldownDelay(cooldownSpellId) > 0)
-                return true;
-        }
+            uint32 const now = getMSTime();
+            for (auto const& entry : cooldowns)
+            {
+                if (entry.second.category == category && entry.second.end > now)
+                    return true;
+            }
 
-        return false;
+            return false;
+        });
     }
 }
