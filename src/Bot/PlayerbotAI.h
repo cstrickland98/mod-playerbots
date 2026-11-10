@@ -465,6 +465,10 @@ public:
     }
     // PostToBot for a bot known by GUID, on any map; false when no connected bot has that GUID
     static bool PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotAI*)> fn);
+    // Runs fn(targetAI) at the start of the bot's next update, on the thread that updates it, even when the caller
+    // could change the bot now: for follow-up work world-thread code leaves to the bot's own update (actions,
+    // teleports). False when the player is not a bot (fn does not run).
+    static bool PostToBotNextUpdate(Player* target, std::function<void(PlayerbotAI*)> fn);
 
     // Runs fn(bot, botAI) for this bot in the map's serial lane: now when the map is not in a colour pass (always with
     // one thread per map), otherwise at the end of the running pass (Map::AtPassEnd), on the map's thread, while no

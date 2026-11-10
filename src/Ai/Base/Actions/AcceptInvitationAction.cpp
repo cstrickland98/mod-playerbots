@@ -8,8 +8,10 @@
 #include "Event.h"
 #include "ObjectAccessor.h"
 #include "PlayerbotAIConfig.h"
+#include "PlayerbotOperations.h"
 #include "PlayerbotSecurity.h"
 #include "PlayerbotTextMgr.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "WorldPacket.h"
 
@@ -32,13 +34,24 @@ bool AcceptInvitationAction::Execute(Event /*event*/)
     if (bot->isAFK() && !IsSelfBot(bot))
         bot->ToggleAFK();
 
-    WorldPacket p;
-    uint32 roles_mask = 0;
-    p << roles_mask;
-    bot->GetSession()->HandleGroupAcceptOpcode(p);
+    // The handler may create the leader's group and writes every member wherever it stands, so it runs on the world
+    // thread; the bot settles into the group in its next update
+    ObjectGuid const inviterGuid = inviter->GetGUID();
+    return PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<GroupAcceptOperation>(
+        bot->GetGUID(), inviterGuid,
+        [inviterGuid](PlayerbotAI* joinedAI)
+        {
+            Action* action = joinedAI->GetAiObjectContext()->GetAction("accept invitation");
+            if (AcceptInvitationAction* accept = dynamic_cast<AcceptInvitationAction*>(action))
+                accept->OnJoined(inviterGuid);
+        }));
+}
 
-    if (!bot->GetGroup() || !bot->GetGroup()->IsMember(inviter->GetGUID()))
-        return false;
+void AcceptInvitationAction::OnJoined(ObjectGuid inviterGuid)
+{
+    Player* inviter = ObjectAccessor::FindPlayer(inviterGuid);
+    if (!inviter || !bot->GetGroup() || !bot->GetGroup()->IsMember(inviterGuid))
+        return;
 
     if (sRandomPlayerbotMgr.IsRandomBot(bot))
         botAI->SetMaster(inviter);
@@ -55,5 +68,4 @@ bool AcceptInvitationAction::Execute(Event /*event*/)
     {
         Teleport(inviter, bot, true);
     }
-    return true;
 }

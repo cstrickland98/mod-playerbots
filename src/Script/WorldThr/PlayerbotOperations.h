@@ -28,6 +28,7 @@
 #include "UseMeetingStoneAction.h"
 #include "WorldSession.h"
 #include "WorldSessionMgr.h"
+#include <functional>
 #include <future>
 #include <memory>
 #include <string>
@@ -164,6 +165,51 @@ public:
 private:
     ObjectGuid m_inviterGuid;
     ObjectGuid m_targetGuid;
+};
+
+// Group accept through the bot's session handler: the handler may create the leader's group and writes every member
+// wherever it stands. When the bot joined the inviter's group, onJoined runs at the start of the bot's next update.
+class GroupAcceptOperation : public PlayerbotOperation
+{
+public:
+    GroupAcceptOperation(ObjectGuid botGuid, ObjectGuid inviterGuid, std::function<void(PlayerbotAI*)> onJoined)
+        : m_botGuid(botGuid), m_inviterGuid(inviterGuid), m_onJoined(std::move(onJoined))
+    {
+    }
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        Group* invite = bot ? bot->GetGroupInvite() : nullptr;
+        if (!bot || !bot->GetSession() || !invite || invite->GetLeaderGUID() != m_inviterGuid)
+            return false;
+
+        WorldPacket p;
+        uint32 rolesMask = 0;
+        p << rolesMask;
+        // mt-check: allow MT050 world-thread operation: no map is updating
+        bot->GetSession()->HandleGroupAcceptOpcode(p);
+
+        Group* group = bot->GetGroup();
+        if (!group || !group->IsMember(m_inviterGuid))
+            return false;
+
+        PlayerbotAI::PostToBotNextUpdate(bot, std::move(m_onJoined));
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    uint32 GetPriority() const override { return 50; }
+    std::string GetName() const override { return "GroupAccept"; }
+
+    bool MustHappen() const override { return true; }
+
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid); }
+
+private:
+    ObjectGuid m_botGuid;
+    ObjectGuid m_inviterGuid;
+    std::function<void(PlayerbotAI*)> m_onJoined;
 };
 
 // Remove member from group

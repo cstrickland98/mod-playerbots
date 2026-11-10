@@ -796,6 +796,16 @@ bool PlayerbotAI::PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotA
     return PostToBot(ObjectAccessor::FindConnectedPlayer(targetGuid), std::move(fn));
 }
 
+bool PlayerbotAI::PostToBotNextUpdate(Player* target, std::function<void(PlayerbotAI*)> fn)
+{
+    PlayerbotAI* targetAI = FindBotAI(target);
+    if (!targetAI)
+        return false;
+
+    targetAI->QueuePost(std::move(fn));
+    return true;
+}
+
 bool PlayerbotAI::CanRunSerialNow() const
 {
     Map* map = bot ? bot->FindMap() : nullptr;

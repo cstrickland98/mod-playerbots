@@ -18,6 +18,8 @@ public:
     AcceptInvitationAction(PlayerbotAI* botAI) : SummonAction(botAI, "accept invitation") {}
 
     bool Execute(Event event) override;
+    // The rest of the accept, in the bot's update after it joined the inviter's group on the world thread
+    void OnJoined(ObjectGuid inviterGuid);
 };
 
 #endif
