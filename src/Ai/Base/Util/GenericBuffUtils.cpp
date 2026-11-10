@@ -71,7 +71,7 @@ namespace ai::buff
             {
                 Player* member = gref->GetSource();
                 if (!member || !member->IsInWorld() || !member->IsAlive() || member->GetMap() != bot->GetMap() ||
-                    !PlayerbotAI::CanReadNow(member) || !groupSpellInfo->GetAuraRankForLevel(member->GetLevel()))
+                    !PlayerbotAI::CanReadContainers(member) || !groupSpellInfo->GetAuraRankForLevel(member->GetLevel()))
                 {
                     continue;
                 }

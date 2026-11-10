@@ -19,6 +19,7 @@
 #include "GatherNodeMgr.h"
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
+#include "MapThreading.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotCommandScript.h"
@@ -396,19 +397,18 @@ public:
             return;
 
         // no XP multiplier, when bot is in a group with a real player.
+        // Only the member list is read under the group lock; members may update on other threads, so only whether
+        // their session has a client is read, which does not change while they are online
         if (Group* group = player->GetGroup())
         {
+            for (ObjectGuid const& memberGuid : group->LockedMembers())
             {
-                std::lock_guard<Group::LockType> groupGuard(group->GetLock());
-                for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
-                {
-                    Player* member = gref->GetSource();
-                    if (!member)
-                        continue;
+                Player* const member = ObjectAccessor::FindConnectedPlayer(memberGuid);
+                if (!member)
+                    continue;
 
-                    if (!member->GetSession()->IsHeadless())
-                        return;
-                }
+                if (!member->GetSession()->IsHeadless())
+                    return;
             }
         }
 
@@ -548,6 +548,10 @@ public:
         LOG_INFO("server.loading", "Loading gather node index...");
         GatherNodeMgr::instance().Load();
 
+        // The per-minute map threading report shows how many operations wait for the world thread
+        MapThreading::RegisterQueueDepthProvider("playerbots",
+            []() -> std::size_t { return PlayerbotWorldThreadProcessor::instance().GetQueueSize(); });
+
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
 
@@ -618,6 +622,7 @@ public:
     PlayerbotsBattlefieldScript() : BattlefieldScript("PlayerbotsBattlefieldScript") { }
 };
 
+void AddPlayerbotsMapThreadingAllowlist();
 void AddPlayerbotsSecureLoginScripts();
 void AddPlayerbotsSelfBotAfkScripts();
 void AddSC_MagtheridonBotScripts();
@@ -650,4 +655,5 @@ void AddPlayerbotsScripts()
     AddSC_IcecrownBotScripts();
     AddSC_RubySanctumBotScripts();
     AddSC_randombot_level_mgr();
+    AddPlayerbotsMapThreadingAllowlist();
 }

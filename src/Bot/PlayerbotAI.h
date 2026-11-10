@@ -434,8 +434,6 @@ public:
     // Whether the calling thread may change the object now: false while the object is in a grid that another thread
     // of its map may be updating. Always true with one thread per map.
     static bool CanWriteNow(WorldObject const* object);
-    // The earlier name of CanWriteNow, kept for the callers not converted yet
-    static bool CanReadNow(WorldObject const* object) { return CanWriteNow(object); }
 
     // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanWriteNow; always with
     // one thread per map), otherwise at the start of the bot's next update, on the thread that updates it. For writes

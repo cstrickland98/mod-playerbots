@@ -4,6 +4,7 @@
  * or (at your option) any later version.
  */
 
+#include "Map.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptMgr.h"
@@ -25,6 +26,10 @@ public:
         Spell* spell, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
     {
         if (!caster || spellInfo->Id != Id(TkSpells::SPELL_ARCANE_ORB))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         std::list<TargetInfo> const& targets = *spell->GetUniqueTargetInfo();

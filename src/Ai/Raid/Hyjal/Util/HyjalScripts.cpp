@@ -58,7 +58,8 @@ public:
             return;
 
         Player* target = GetTargetedPlayer(spell);
-        if (!target)
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!target || !target->GetMap()->Instanceable())
             return;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(target);
@@ -79,6 +80,10 @@ public:
     void OnSpellPrepare(Spell* spell, Unit* caster, SpellInfo const* spellInfo) override
     {
         if (!caster || spellInfo->Id != Id(HyjalSpells::SPELL_AIR_BURST))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         Player* target = GetTargetedPlayer(spell);
@@ -120,6 +125,10 @@ public:
     void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
     {
         if (creature->GetEntry() != Id(HyjalNpcs::NPC_DOOMFIRE))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!creature->GetMap()->Instanceable())
             return;
 
         Map::PlayerList const& players = creature->GetMap()->GetPlayers();

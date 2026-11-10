@@ -22,6 +22,10 @@ public:
         if (!caster || spellInfo->Id != Id(SscSpells::SPELL_LEOTHERAS_WHIRLWIND))
             return;
 
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
+
         Map::PlayerList const& players = caster->GetMap()->GetPlayers();
         for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
         {
@@ -60,6 +64,10 @@ public:
         Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
     {
         if (!caster || spellInfo->Id != Id(SscSpells::SPELL_TOXIC_SPORES))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         Map::PlayerList const& players = caster->GetMap()->GetPlayers();

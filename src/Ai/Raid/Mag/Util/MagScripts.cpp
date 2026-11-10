@@ -40,6 +40,10 @@ private:
     // To account for Blast Nova delay caused by Quake's DelayAll.
     void HandleQuake(Unit* caster)
     {
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
+
         std::optional<uint32>& blastNovaTimer = MagState(caster->GetInstanceId()).blastNovaTimer;
         if (blastNovaTimer)
             *blastNovaTimer += QUAKE_DELAY_MS;
@@ -49,6 +53,10 @@ private:
     // interrupt request is needed to get them to cancel mid-cast when Blast Nova starts.
     void HandleBlastNova(Unit* caster)
     {
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
+
         Map::PlayerList const& players = caster->GetMap()->GetPlayers();
         for (Map::PlayerList::const_iterator it = players.begin(); it != players.end(); ++it)
         {
@@ -80,6 +88,10 @@ public:
     void OnUpdate(DynamicObject* debris, uint32 /*diff*/) override
     {
         if (debris->GetSpellId() != Id(MagSpells::SPELL_DEBRIS_SPAWN))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!debris->GetMap()->Instanceable())
             return;
 
         Map::PlayerList const& players = debris->GetMap()->GetPlayers();

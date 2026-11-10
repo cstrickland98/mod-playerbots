@@ -68,6 +68,10 @@ public:
             spellInfo->Id != SPELL_MALLEABLE_GOO_BALCONY)
             return;
 
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
+
         // Malleable Goo is cast triggered, so m_UniqueTargetInfo is not yet
         // populated at this point; read the explicit unit target directly.
         Unit* target = spell->m_targets.GetUnitTarget();
@@ -106,6 +110,10 @@ public:
         if (spellInfo->Id != SPELL_VILE_GAS_H)
             return;
 
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
+
         // Professor Putricide casts vile gas from the balcony during Rotface
         // heroic. Filtering on caster entry keeps this hook scoped to the
         // Rotface encounter only (Festergut also uses 'vile gas' as the gas
@@ -138,6 +146,10 @@ public:
             return;
 
         if (spellInfo->Id != DEFILE_CAST_ID)
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         Unit* target = spell->m_targets.GetUnitTarget();
