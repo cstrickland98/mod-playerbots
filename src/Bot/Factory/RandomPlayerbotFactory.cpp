@@ -801,7 +801,7 @@ void RandomPlayerbotFactory::CreateRandomBots()
     }
 
     for (WorldSession* session : sessionBots)
-        delete session;
+        delete session; // mt-check: allow MT001 a startup session for creating bot characters is never published
 
     for (uint32 accountId : sPlayerbotAIConfig.RandomBotAccounts)
     {

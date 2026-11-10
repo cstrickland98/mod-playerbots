@@ -16,6 +16,7 @@
 #include "Define.h"
 #include "Group.h"
 #include "GuildMgr.h"
+#include "MapThreading.h"
 #include "ObjectAccessor.h"
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
@@ -223,7 +224,7 @@ void PlayerbotHolder::UpdatePendingLogins()
 
         // Safe here: the processor has returned, nothing of the session is on the stack
         session->LogoutPlayer(true);
-        delete session;
+        MapThreading::DeferDelete(session);
         botLoading.erase(itr);
     }
 }
@@ -233,7 +234,7 @@ void PlayerbotHolder::ClearPendingLogins()
     for (auto const& [guid, pending] : botLoading)
     {
         pending.session->LogoutPlayer(true);
-        delete pending.session;
+        MapThreading::DeferDelete(pending.session);
     }
     botLoading.clear();
 }
@@ -447,7 +448,7 @@ void PlayerbotHolder::LogoutPlayerBot(ObjectGuid guid)
             botAI->TellMaster(message);
             RemoveFromPlayerbotsMap(guid);              // deletes bot player ptr inside this WorldSession PlayerBotMap
             botWorldSessionPtr->LogoutPlayer(true);     // this will delete the bot Player object and PlayerbotAI object
-            delete botWorldSessionPtr;                  // finally delete the bot's WorldSession
+            MapThreading::DeferDelete(botWorldSessionPtr); // finally delete the bot's WorldSession
         }
     }
 }
