@@ -42,6 +42,21 @@ Any new feature needs maintainer approval and a clear understanding of runtime c
 - No synchronous database queries on the map thread; multi-statement writes use a transaction.
 - Shared state reachable from several map threads is protected.
 
+## Threading
+
+Bot code runs in colour passes when a continent uses several threads (core `doc/MapThreading.md`). For every
+changed line that runs in a bot update (actions, triggers, values, strategies, `PlayerbotAI`):
+
+- Another bot is read only through its bot view or published fields, and changed only through `PostToBot`; no
+  call into another bot's `PlayerbotAI` (MT070).
+- Another unit's containers are read only under `CanReadContainers(unit)`.
+- No direct `WorldSession::Handle*` call (MT050): the packet is queued, or `RunInSerialLane` wraps a call whose
+  result is read at once.
+- Group members are walked through `Group::LockedMembers()`; no game code under the group lock (MT090).
+- No new mutable static (MT020); no pointer stored in a value or captured by a queued lambda (MT030).
+- World-state changes go through `PlayerbotWorldThreadProcessor`.
+- The core's `mt-check.py --quick --root <module checkout>` is clean for the diff.
+
 ## Logic and priority
 
 - State transitions only in `DoNextAction()`; default-action lists end in a terminal fallback; no

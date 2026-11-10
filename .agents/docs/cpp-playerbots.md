@@ -44,6 +44,27 @@ Bot AI runs on map threads, in parallel per map. A crash there takes the whole m
   guards and side effects.
 - Shared state touched from more than one map thread is protected or made thread-local.
 
+With `MapUpdate.ThreadsPerMap` > 1 (core fork feature, `doc/MapThreading.md` in the core), bot updates run in
+colour passes: several bots of one map update at the same time, each grid task owning the objects within half a
+grid of its grid. On top of the rules above:
+
+- Read other bots through their bot view, and other units through published fields (`GetPublished*()`). Read
+  another unit's containers (auras, threat list, current spell, motion master) only when
+  `CanReadContainers(unit)`. Never call into another bot's `PlayerbotAI` (checker rule MT070).
+- Write another bot only through `PostToBot(guid, fn)`.
+- Never call a `WorldSession::Handle*` handler directly (MT050). Queue the packet; when the next line needs the
+  handler's result, wrap the call in `RunInSerialLane(fn)`. Both `PostToBot` and `RunInSerialLane` are being added;
+  until they land, leave such calls as they are and do not add new ones.
+- World-state changes (logout, LFG, BG queues, group, guild, trade, loot rolls) go through
+  `PlayerbotWorldThreadProcessor`.
+- Walk group members through `Group::LockedMembers()` and resolve each GUID; never call `HandleCommand`, AI or
+  packet code while holding `group->GetLock()` (MT090).
+- No mutable statics in bot code (MT020): use a member of the bot's AI or value, a `call_once` fill, or a locked
+  cache.
+- Values hold `ObjectGuid`, not `Unit*`; queued lambdas capture GUIDs and values, never pointers (MT030).
+- Run the checker on module changes from the core root:
+  `python apps/codestyle/mt-check.py --quick --root <module checkout> --base intramap-v2-start`.
+
 ## Cost discipline
 
 Every action, trigger, and value runs per bot, per tick, across thousands of bots.
