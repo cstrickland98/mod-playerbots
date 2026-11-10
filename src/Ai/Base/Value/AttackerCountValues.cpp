@@ -8,7 +8,7 @@
 #include "Playerbots.h"
 #include "SharedDefines.h"
 
-uint8 MyAttackerCountValue::Calculate() { return bot->getAttackers().size(); }
+uint8 MyAttackerCountValue::Calculate() { return bot->GetAttackerCount(); }
 
 bool HasAggroValue::Calculate()
 {
