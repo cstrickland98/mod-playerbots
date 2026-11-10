@@ -3695,7 +3695,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, Unit* target, bool checkHasSpell,
 
     spell->m_targets.SetItemTarget(itemTarget);
     SpellCastResult result = spell->CheckCast(true);
-    delete spell;
+    Spell::DiscardUnprepared(spell);
 
     // if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
     // {
@@ -3766,7 +3766,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, GameObject* goTarget, bool checkH
     spell->m_targets.SetItemTarget(item);
 
     SpellCastResult result = spell->CheckCast(true);
-    delete spell;
+    Spell::DiscardUnprepared(spell);
     // if (oldSel)
     //     bot->SetTarget(oldSel);
 
@@ -3819,7 +3819,7 @@ bool PlayerbotAI::CanCastSpell(uint32 spellid, float x, float y, float z, bool c
     spell->m_targets.SetItemTarget(item);
 
     SpellCastResult result = spell->CheckCast(true);
-    delete spell;
+    Spell::DiscardUnprepared(spell);
 
     switch (result)
     {
@@ -3955,7 +3955,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         if (bot->GetTradeData())
         {
             bot->GetTradeData()->SetSpell(spellId);
-            delete spell;
+            Spell::DiscardUnprepared(spell);
             // if (!sPlayerbotAIConfig.LogInGroupOnly || (bot->GetGroup() && HasGameClientMaster()))
             //     LOG_DEBUG("playerbots", "Spell cast no item - target name: {}, spellid: {}, bot name: {}",
             //         target->GetName(), spellId, bot->GetName());
@@ -4042,7 +4042,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
     {
         // bot->StopMoving();
         SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
-        delete spell;
+        Spell::DiscardUnprepared(spell);
         return false;
     }
 
@@ -4225,7 +4225,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         if (bot->GetTradeData())
         {
             bot->GetTradeData()->SetSpell(spellId);
-            delete spell;
+            Spell::DiscardUnprepared(spell);
             return true;
         }
     }
@@ -4240,7 +4240,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     }
     else
     {
-        delete spell;
+        Spell::DiscardUnprepared(spell);
         return false;
     }
 
@@ -4248,7 +4248,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         spellInfo->HasEffect(SPELL_EFFECT_OPEN_LOCK) || spellInfo->HasEffect(SPELL_EFFECT_SKINNING);
     if (isOpeningSpell)
     {
-        delete spell;
+        Spell::DiscardUnprepared(spell);
         return false;
     }
 
@@ -4259,7 +4259,7 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     {
         // bot->StopMoving();
         SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
-        delete spell;
+        Spell::DiscardUnprepared(spell);
         return false;
     }
 
@@ -4375,7 +4375,7 @@ bool PlayerbotAI::CanCastVehicleSpell(uint32 spellId, Unit* target)
         spell->m_targets.SetUnitTarget(spellTarget);
 
     SpellCastResult result = spell->CheckCast(true);
-    delete spell;
+    Spell::DiscardUnprepared(spell);
 
     switch (result)
     {

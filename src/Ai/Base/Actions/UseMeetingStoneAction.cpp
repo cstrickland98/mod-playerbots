@@ -147,8 +147,9 @@ bool SummonAction::SummonUsingNpcs(Player* summoner, Player* player, bool preser
             if (!spellInfo)
                 return false;
 
-            Spell spell(player, spellInfo, TRIGGERED_NONE);
-            spell.SendSpellCooldown();
+            Spell* spell = new Spell(player, spellInfo, TRIGGERED_NONE);
+            spell->SendSpellCooldown();
+            Spell::DiscardUnprepared(spell);
 
             return Teleport(summoner, player, preserveAuras);
         }
