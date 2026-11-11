@@ -2636,11 +2636,10 @@ bool RandomPlayerbotMgr::IsAddclassBot(ObjectGuid::LowType bot)
 
         for (uint8 isAlliance = 0; isAlliance <= 1; isAlliance++)
         {
-            if (addclassCache[GetTeamClassIdx(isAlliance, claz)].find(guid) !=
-                addclassCache[GetTeamClassIdx(isAlliance, claz)].end())
-            {
+            // find, not operator[]: map threads call this, and operator[] inserts a missing class
+            auto const cache = addclassCache.find(GetTeamClassIdx(isAlliance, claz));
+            if (cache != addclassCache.end() && cache->second.contains(guid))
                 return true;
-            }
         }
     }
 
