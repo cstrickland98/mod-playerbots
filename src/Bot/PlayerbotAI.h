@@ -445,8 +445,9 @@ public:
     // moves whatever of the target's code a hit or a swing runs out of the pass. Always true with one thread per map.
     static bool CanTarget(WorldObject const* object);
 
-    // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanChange; always with
-    // one thread per map), otherwise at the start of the bot's next update, on the thread that updates it. For writes
+    // Changes another bot: runs fn(targetAI) now when the calling thread may change that bot (CanChange, and the bot
+    // is not on another map than the one this thread updates), otherwise at the start of the bot's next update, on the
+    // thread that updates it. For writes
     // to another bot's AI (its values, strategies, commands, packets). fn captures values and GUIDs, never object
     // pointers. False when the player is not a bot (fn does not run).
     template <class Fn>
@@ -456,7 +457,8 @@ public:
         if (!targetAI)
             return false;
 
-        if (CanChange(target))
+        // A bot on another map is updated by that map's thread, maybe at this moment, even with one thread per map
+        if (CanChange(target) && !Acore::MapThreading::IsCrossMapWrite(target))
             fn(targetAI);
         else
             targetAI->QueuePost(std::function<void(PlayerbotAI*)>(std::forward<Fn>(fn)));
