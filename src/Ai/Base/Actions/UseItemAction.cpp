@@ -128,17 +128,21 @@ bool UseItemAction::UseGameObject(ObjectGuid guid)
         bot->StopMoving();
     ServerFacade::instance().SetFacingTo(bot, go);
 
-    WorldPacket use(CMSG_GAMEOBJ_USE, 8);
-    use << guid;
-    bot->GetSession()->HandleGameObjectUseOpcode(use);
-
-    go = botAI->GetGameObject(guid);
-    if (go && go->isSpawned() && go->IsWithinDistInMap(bot, INTERACTION_DISTANCE))
+    // The use handler runs the object's scripts: in the serial lane, with the report that reads its result
+    botAI->RunInSerialLane([guid](Player* user, PlayerbotAI* userAI)
     {
-        WorldPacket report(CMSG_GAMEOBJ_REPORT_USE, 8);
-        report << guid;
-        bot->GetSession()->HandleGameobjectReportUse(report);
-    }
+        WorldPacket use(CMSG_GAMEOBJ_USE, 8);
+        use << guid;
+        user->GetSession()->HandleGameObjectUseOpcode(use);
+
+        GameObject* used = userAI->GetGameObject(guid);
+        if (used && used->isSpawned() && used->IsWithinDistInMap(user, INTERACTION_DISTANCE))
+        {
+            WorldPacket report(CMSG_GAMEOBJ_REPORT_USE, 8);
+            report << guid;
+            user->GetSession()->HandleGameobjectReportUse(report);
+        }
+    });
 
     botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "gameobject_interaction_requested", "Game object interaction requested", {}));

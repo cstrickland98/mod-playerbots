@@ -4249,9 +4249,13 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
                     break;
                 default:
                 {
-                    WorldPacket packetgouse(CMSG_GAMEOBJ_USE, 8);
-                    packetgouse << loot.guid;
-                    bot->GetSession()->HandleGameObjectUseOpcode(packetgouse);
+                    // The use handler runs the object's scripts: in the serial lane
+                    RunInSerialLane([goGuid = loot.guid](Player* user, PlayerbotAI* /*userAI*/)
+                    {
+                        WorldPacket packetgouse(CMSG_GAMEOBJ_USE, 8);
+                        packetgouse << goGuid;
+                        user->GetSession()->HandleGameObjectUseOpcode(packetgouse);
+                    });
                     break;
                 }
             }
