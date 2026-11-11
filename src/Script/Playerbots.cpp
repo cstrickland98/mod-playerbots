@@ -622,6 +622,7 @@ public:
     PlayerbotsBattlefieldScript() : BattlefieldScript("PlayerbotsBattlefieldScript") { }
 };
 
+void AddBotActivityCounterScripts();
 void AddPlayerbotsMapThreadingAllowlist();
 void AddPlayerbotsSecureLoginScripts();
 void AddPlayerbotsSelfBotAfkScripts();
@@ -655,5 +656,6 @@ void AddPlayerbotsScripts()
     AddSC_IcecrownBotScripts();
     AddSC_RubySanctumBotScripts();
     AddSC_randombot_level_mgr();
+    AddBotActivityCounterScripts();
     AddPlayerbotsMapThreadingAllowlist();
 }

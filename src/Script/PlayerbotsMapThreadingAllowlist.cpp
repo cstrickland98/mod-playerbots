@@ -10,6 +10,7 @@
 #include "PlayerScript.h"
 #include "ScriptMgr.h"
 #include "ServerScript.h"
+#include "UnitScript.h"
 #include <iterator>
 
 namespace
@@ -64,6 +65,39 @@ namespace
         { "RandomBotLevelPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_LEVEL_CHANGED, AllowScope::Self,
             "queues the level reset of the bot for the world thread, by GUID",
             "review:RandomBotLevelMgr::OnBotLevelChanged queues BotLevelResetOperation", "b0bbf53d" },
+
+        // Bot activity counters (BotActivityCounters.cpp): each hook reads whether the players it is given have a
+        // client, a flag set when their session is created, and adds to a relaxed atomic counter
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_CREATURE_KILL, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_PVP_KILL, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_PLAYER_JUST_DIED, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_SPELL_CAST, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_GIVE_EXP, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_PLAYER_COMPLETE_QUEST, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_LOOT_ITEM, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivitySpellScript", ScriptHookKind::AllSpell, ALLSPELLHOOK_ON_PREPARE, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityUnitScript", ScriptHookKind::Unit, UNITHOOK_ON_HEAL, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
+        { "BotActivityUnitScript", ScriptHookKind::Unit, UNITHOOK_ON_DAMAGE, AllowScope::Self,
+            "counts the event in an atomic; reads only the session's headless flag",
+            "review:BotActivityCounters.cpp", "f095cc23" },
 
         { "PlayerbotsServerScript", ScriptHookKind::Server, SERVERHOOK_ON_PACKET_SENT, AllowScope::AnyDistance,
             "hands a packet sent to a bot or a master to the bots, which queue it under a lock when the running task "

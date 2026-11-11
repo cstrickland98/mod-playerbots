@@ -8,6 +8,7 @@
 #include "PlayerbotsDatabase.h"
 #include "AiFactory.h"
 #include "Battleground.h"
+#include "BotActivityCounters.h"
 #include "BattlegroundMgr.h"
 #include "Cell.h"
 #include "CellImpl.h"
@@ -3165,6 +3166,8 @@ void RandomPlayerbotMgr::PrintStats()
 {
     printStatsTimer = time(nullptr);
     LOG_INFO("playerbots", "Random Bots Stats: {} online", playerBots.size());
+    LOG_INFO("playerbots", "Bot activity since the last stats (total, per bot online): {}",
+        BotActivityCounters::instance().TakeReport(playerBots.size()));
 
     std::map<uint8, uint32> alliance, horde;
     for (uint32 i = 0; i < 10; ++i)
