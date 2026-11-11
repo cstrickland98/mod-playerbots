@@ -92,11 +92,9 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type, BattlegroundTypeId bgTypeId)
         Player* member = ObjectAccessor::FindConnectedPlayer(itr->Guid);
         if (!member)
         {
-            if (bot->GetMap()->InColourPass())
-                PlayerbotWorldThreadProcessor::instance().QueueOperation(
-                    std::make_unique<AddPlayerBotOperation>(itr->Guid, 0));
-            else
-                sRandomPlayerbotMgr.AddPlayerBot(itr->Guid, 0);
+            // the bot login table is shared by every map thread: logins start on the world thread
+            PlayerbotWorldThreadProcessor::instance().QueueOperation(
+                std::make_unique<AddPlayerBotOperation>(itr->Guid, 0));
             continue;
         }
 
