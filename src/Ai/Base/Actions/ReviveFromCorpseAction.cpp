@@ -12,11 +12,71 @@
 #include "MapMgr.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
+#include "PlayerbotOperation.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "RandomPlayerbotMgr.h"
 #include "ServerFacade.h"
 
+#include <array>
+#include <atomic>
+
 // Top of the default start-zone brackets (Playerbots.ZoneBracket.*).
 constexpr uint32 START_ZONE_GRAVEYARD_MAX_LEVEL = 12;
+
+namespace
+{
+    struct StartZoneArea
+    {
+        uint32 zoneId = 0;
+        uint32 areaId = 0;
+    };
+
+    // Zone and area of every race's and class's start position. Finding them reads the terrain of maps that update
+    // on other threads, so the world thread works them out once, between map updates.
+    // mt-check: allow MT020 written once on the world thread, read only after startZoneAreasReady (release/acquire)
+    std::array<std::array<StartZoneArea, MAX_CLASSES>, MAX_RACES> startZoneAreas;
+    std::atomic<bool> startZoneAreasReady{false};
+    std::atomic<bool> startZoneAreasQueued{false};
+
+    class StartZoneAreaOperation : public PlayerbotOperation
+    {
+    public:
+        bool Execute() override
+        {
+            for (uint32 race = 0; race < MAX_RACES; ++race)
+            {
+                for (uint32 cls = 0; cls < MAX_CLASSES; ++cls)
+                {
+                    PlayerInfo const* info = sObjectMgr->GetPlayerInfo(race, cls);
+                    if (!info)
+                        continue;
+
+                    StartZoneArea& entry = startZoneAreas[race][cls];
+                    sMapMgr->GetZoneAndAreaId(PHASEMASK_NORMAL, entry.zoneId, entry.areaId, info->mapId,
+                                              info->positionX, info->positionY, info->positionZ);
+                }
+            }
+
+            startZoneAreasReady.store(true, std::memory_order_release);
+            return true;
+        }
+
+        std::string GetName() const override { return "StartZoneArea"; }
+    };
+
+    // Whether startZoneAreas is filled; the first caller queues the world-thread work
+    bool StartZoneAreasReady()
+    {
+        if (startZoneAreasReady.load(std::memory_order_acquire))
+            return true;
+
+        if (!startZoneAreasQueued.exchange(true) &&
+            !PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<StartZoneAreaOperation>()))
+            startZoneAreasQueued.store(false);
+
+        return false;
+    }
+}
 
 bool ReviveFromCorpseAction::Execute(Event event)
 {
@@ -239,7 +299,8 @@ GraveyardStruct const* SpiritHealerAction::GetGrave(bool startZone)
         if (travelTarget->getPosition())
         {
             WorldPosition travelPos = *travelTarget->getPosition();
-            if (travelPos.GetMapId() != uint32(-1))
+            // Another map's terrain is read and changed on that map's thread
+            if (travelPos.GetMapId() == bot->GetMapId())
             {
                 uint32 areaId = 0;
                 uint32 zoneId = 0;
@@ -255,7 +316,7 @@ GraveyardStruct const* SpiritHealerAction::GetGrave(bool startZone)
         }
     }
 
-    if (ownGrave && bot->GetLevel() > START_ZONE_GRAVEYARD_MAX_LEVEL)
+    if ((ownGrave && bot->GetLevel() > START_ZONE_GRAVEYARD_MAX_LEVEL) || !StartZoneAreasReady())
         return ownGrave;
 
     std::vector<uint32> races;
@@ -277,13 +338,10 @@ GraveyardStruct const* SpiritHealerAction::GetGrave(bool startZone)
             if (!info)
                 continue;
 
-            uint32 areaId = 0;
-            uint32 zoneId = 0;
-            sMapMgr->GetZoneAndAreaId(bot->GetPhaseMask(), zoneId, areaId, info->mapId, info->positionX,
-                                      info->positionY, info->positionZ);
-
+            StartZoneArea const& start = startZoneAreas[race][cls];
             NewGrave = sGraveyard->GetClosestGraveyard(info->mapId, info->positionX, info->positionY, info->positionZ,
-                                                       bot->GetTeamId(), areaId, zoneId, cls == CLASS_DEATH_KNIGHT);
+                                                       bot->GetTeamId(), start.areaId, start.zoneId,
+                                                       cls == CLASS_DEATH_KNIGHT);
             if (!NewGrave)
                 continue;
 
