@@ -32,7 +32,7 @@ bool UseMeetingStoneAction::Execute(Event event)
     if (!master->GetTarget() && master->GetGroup() != bot->GetGroup())
         return false;
 
-    if (master->IsBeingTeleported())
+    if (master->IsBeingTeleported() || master->HasPendingMapExit())
         return false;
 
     if (bot->IsInCombat())
@@ -175,7 +175,9 @@ bool SummonAction::Teleport(Player* summoner, Player* player, bool preserveAuras
         return false;
     }
 
-    if (!summoner->IsBeingTeleported() && !player->IsBeingTeleported())
+    // a pending map exit is a far teleport about to start: the summoner's position is its departure point
+    if (!summoner->IsBeingTeleported() && !summoner->HasPendingMapExit() && !player->IsBeingTeleported() &&
+        !player->HasPendingMapExit())
     {
         float followAngle = GetFollowAngle();
         for (float angle = followAngle - M_PI; angle <= followAngle + M_PI; angle += M_PI / 4)
