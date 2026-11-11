@@ -8,6 +8,7 @@
 #include "CharmInfo.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "Map.h"
 #include "MapThreading.h"
 #include "Pet.h"
 #include "Player.h"
@@ -501,13 +502,20 @@ bool SetPetStanceAction::Execute(Event /*event*/)
     }
 
     // Apply the stance to all target creatures (pets/guardians)
+    // A guardian left far behind (after a teleport) may belong to another map thread, so set it on its owner
     for (Creature* target : targets)
     {
-        target->SetReactState(react);
-        CharmInfo* charmInfo = target->GetCharmInfo();
-        // If the creature has a CharmInfo, set the player-visible stance as well
-        if (charmInfo)
-            charmInfo->SetPlayerReactState(react);
+        bot->GetMap()->RunOnOwner(target, [react](WorldObject* obj)
+        {
+            Creature* creature = obj->ToCreature();
+            if (!creature)
+                return;
+
+            creature->SetReactState(react);
+            // If the creature has a CharmInfo, set the player-visible stance as well
+            if (CharmInfo* charmInfo = creature->GetCharmInfo())
+                charmInfo->SetPlayerReactState(react);
+        });
     }
 
     // If debug is enabled in config, inform the master of the new stance
