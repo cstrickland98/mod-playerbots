@@ -3407,45 +3407,10 @@ bool PlayerbotAI::SayToChannel(std::string const& msg, ChatChannelId const& chan
     if (!current_zone)
         return false;
 
-    const auto current_str_zone = GetLocalizedAreaName(current_zone);
-
-    static std::mutex socialMutex;
-    std::lock_guard<std::mutex> lock(socialMutex);  // Blocking for thread safety when accessing SocialMgr
-
-    for (auto const& [key, channel] : cMgr->GetChannels())
-    {
-        // Checks if the channel pointer is valid
-        if (!channel)
-            continue;
-
-        // Checks if the channel matches the specified ChatChannelId
-        if (channel->GetChannelId() == chanId)
-        {
-            // If the channel name is empty, skip it to avoid access problems
-            if (channel->GetName().empty())
-                continue;
-
-            // Checks if the channel name contains the current zone
-            const auto does_contains = channel->GetName().find(current_str_zone) != std::string::npos;
-            if (chanId != ChatChannelId::LOOKING_FOR_GROUP && chanId != ChatChannelId::WORLD_DEFENSE && !does_contains)
-            {
-                continue;
-            }
-            else if (chanId == ChatChannelId::LOOKING_FOR_GROUP || chanId == ChatChannelId::WORLD_DEFENSE)
-            {
-                // Here you can add the capital check if necessary
-            }
-
-            // Final check to ensure the channel is correct before trying to say something
-            if (channel)
-            {
-                channel->Say(bot->GetGUID(), msg.c_str(), LANG_UNIVERSAL);
-                return true;
-            }
-        }
-    }
-
-    return false;
+    // Sent on the world thread, where channel member lists are safe to read
+    PlayerbotWorldThreadProcessor::instance().QueueOperation(
+        std::make_unique<ChannelSayOperation>(bot->GetGUID(), chanId, GetLocalizedAreaName(current_zone), msg));
+    return true;
 }
 
 bool PlayerbotAI::SayToParty(std::string const& msg)

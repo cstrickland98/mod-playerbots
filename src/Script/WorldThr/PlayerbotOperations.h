@@ -8,6 +8,7 @@
 #define PLAYERBOTS_PLAYERBOTOPERATIONS_H
 
 #include "ArenaTeamMgr.h"
+#include "ChannelMgr.h"
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
@@ -968,6 +969,53 @@ public:
 private:
     std::vector<ObjectGuid> m_memberGuids;
     uint32 m_creatureEntry;
+};
+
+// Bot message to a chat channel; channel member lists change on the world thread and in zone updates under a lock
+class ChannelSayOperation : public PlayerbotOperation
+{
+public:
+    ChannelSayOperation(ObjectGuid botGuid, ChatChannelId chanId, std::string zoneName, std::string msg)
+        : m_botGuid(botGuid), m_chanId(chanId), m_zoneName(std::move(zoneName)), m_msg(std::move(msg))
+    {
+    }
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        if (!bot)
+            return false;
+
+        ChannelMgr* cMgr = ChannelMgr::forTeam(bot->GetTeamId());
+        if (!cMgr)
+            return false;
+
+        bool const anyZone =
+            m_chanId == ChatChannelId::LOOKING_FOR_GROUP || m_chanId == ChatChannelId::WORLD_DEFENSE;
+        for (auto const& [key, channel] : cMgr->GetChannels())
+        {
+            if (!channel || channel->GetChannelId() != m_chanId || channel->GetName().empty())
+                continue;
+
+            if (!anyZone && channel->GetName().find(m_zoneName) == std::string::npos)
+                continue;
+
+            channel->Say(m_botGuid, m_msg.c_str(), LANG_UNIVERSAL);
+            return true;
+        }
+
+        return false;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    std::string GetName() const override { return "ChannelSay"; }
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+    ChatChannelId m_chanId;
+    std::string m_zoneName;
+    std::string m_msg;
 };
 
 #endif
