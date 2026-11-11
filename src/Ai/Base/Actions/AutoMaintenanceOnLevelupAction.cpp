@@ -6,11 +6,44 @@
 
 #include "AutoMaintenanceOnLevelupAction.h"
 #include "BroadcastHelper.h"
+#include "MapThreading.h"
+#include "ObjectAccessor.h"
+#include "Player.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
+#include "PlayerbotOperation.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "RandomPlayerbotMgr.h"
 #include "SharedDefines.h"
 #include "SpellMgr.h"
+
+namespace
+{
+    // The level teleport picks a destination by reading the terrain (zone, area, water, height) of maps that may
+    // update on other threads at the time, so a grid task of a colour pass hands it to the world thread, which runs it
+    // between map updates
+    class RandomTeleportForLevelOperation : public PlayerbotOperation
+    {
+    public:
+        explicit RandomTeleportForLevelOperation(ObjectGuid botGuid) : _botGuid(botGuid) {}
+
+        bool Execute() override
+        {
+            Player* bot = ObjectAccessor::FindPlayer(_botGuid);
+            if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported())
+                return false;
+
+            sRandomPlayerbotMgr.RandomTeleportForLevel(bot);
+            return true;
+        }
+
+        ObjectGuid GetBotGuid() const override { return _botGuid; }
+        std::string GetName() const override { return "RandomTeleportForLevel"; }
+
+    private:
+        ObjectGuid _botGuid;
+    };
+}
 
 bool AutoMaintenanceOnLevelupAction::Execute(Event /*event*/)
 {
@@ -30,8 +63,11 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
     if (botAI->HasGameClientMaster())
         return;
 
-    sRandomPlayerbotMgr.RandomTeleportForLevel(bot);
-    return;
+    if (Acore::MapThreading::InCheckedPass())
+        PlayerbotWorldThreadProcessor::instance().QueueOperation(
+            std::make_unique<RandomTeleportForLevelOperation>(bot->GetGUID()));
+    else
+        sRandomPlayerbotMgr.RandomTeleportForLevel(bot);
 }
 
 void AutoMaintenanceOnLevelupAction::AutoPickTalents()
