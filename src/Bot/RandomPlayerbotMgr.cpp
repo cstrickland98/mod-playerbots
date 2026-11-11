@@ -3909,14 +3909,12 @@ ObjectGuid RandomPlayerbotMgr::GetBattleMasterGUID(Player* bot, BattlegroundType
         else if (spawnIt->second)
             data = sObjectMgr->GetCreatureData(spawnIt->second);
 
-        if (!data)
+        // Another map's spawn store may be changing on its own thread
+        if (!data || data->mapid != bot->GetMapId())
             continue;
 
         Unit* Bm = PlayerbotAI::GetUnit(data);
         if (!Bm)
-            continue;
-
-        if (bot->GetMapId() != Bm->GetMapId())
             continue;
 
         // return first available guid on map if queue from anywhere
