@@ -47,6 +47,10 @@ bool EnterVehicleAction::Execute(Event event)
         if (!vehicleBase)
             continue;
 
+        // The list is cached, so a vehicle may have moved far away since; EnterVehicle rejects those anyway.
+        if (ServerFacade::instance().GetDistance2d(bot, vehicleBase) > 40.0f)
+            continue;
+
         if (vehicleBase->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
             continue;
 
