@@ -31,10 +31,13 @@ namespace
         uint32 areaId = 0;
     };
 
+    // GetGrave looks at the start positions of the original playable races, whose ids end at RACE_DRAENEI
+    constexpr uint32 START_ZONE_RACES = RACE_DRAENEI + 1;
+
     // Zone and area of every race's and class's start position. Finding them reads the terrain of maps that update
     // on other threads, so the world thread works them out once, between map updates.
     // mt-check: allow MT020 written once on the world thread, read only after startZoneAreasReady (release/acquire)
-    std::array<std::array<StartZoneArea, MAX_CLASSES>, MAX_RACES> startZoneAreas;
+    std::array<std::array<StartZoneArea, MAX_CLASSES>, START_ZONE_RACES> startZoneAreas;
     std::atomic<bool> startZoneAreasReady{false};
     std::atomic<bool> startZoneAreasQueued{false};
 
@@ -43,7 +46,7 @@ namespace
     public:
         bool Execute() override
         {
-            for (uint32 race = 0; race < MAX_RACES; ++race)
+            for (uint32 race = 0; race < START_ZONE_RACES; ++race)
             {
                 for (uint32 cls = 0; cls < MAX_CLASSES; ++cls)
                 {
