@@ -7,7 +7,6 @@
 #include "RandomBotUpdateAction.h"
 #include "Event.h"
 #include "PlayerbotOperations.h"
-#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 
 bool RandomBotUpdateAction::Execute(Event /*event*/)
@@ -26,8 +25,7 @@ bool RandomBotUpdateAction::Execute(Event /*event*/)
         return true;
 
     // reviving, randomizing, teleporting and leaving the group reach beyond this map
-    return PlayerbotWorldThreadProcessor::instance().QueueOperation(
-        std::make_unique<ProcessRandomBotOperation>(bot->GetGUID()));
+    return ProcessRandomBotOperation::Queue(bot->GetGUID());
 }
 
 bool RandomBotUpdateAction::isUseful() { return AI_VALUE(bool, "random bot update"); }

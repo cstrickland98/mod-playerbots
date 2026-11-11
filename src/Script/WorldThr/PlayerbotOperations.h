@@ -21,6 +21,7 @@
 #include "PlayerbotMgr.h"
 #include "PlayerbotOperation.h"
 #include "PlayerbotRepository.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "Random.h"
 #include "RandomBotLevelMgr.h"
@@ -33,7 +34,9 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 // Group invite operation
@@ -847,6 +850,28 @@ class ProcessRandomBotOperation : public PlayerbotOperation
 {
 public:
     explicit ProcessRandomBotOperation(ObjectGuid botGuid) : m_botGuid(botGuid) {}
+    ~ProcessRandomBotOperation() override
+    {
+        if (m_registered)
+        {
+            std::lock_guard<std::mutex> lock(PendingMutex());
+            Pending().erase(m_botGuid);
+        }
+    }
+
+    // Queues the bot's update unless one is still waiting, so a backlog does not fill with copies
+    static bool Queue(ObjectGuid botGuid)
+    {
+        {
+            std::lock_guard<std::mutex> lock(PendingMutex());
+            if (!Pending().insert(botGuid).second)
+                return true;
+        }
+
+        auto operation = std::make_unique<ProcessRandomBotOperation>(botGuid);
+        operation->m_registered = true;
+        return PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(operation));
+    }
 
     bool Execute() override
     {
@@ -863,7 +888,21 @@ public:
     bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
 
 private:
+    // Never freed: the processor's destructor frees queued operations during static destruction
+    static std::mutex& PendingMutex()
+    {
+        static std::mutex* mutex = new std::mutex();
+        return *mutex;
+    }
+
+    static std::unordered_set<ObjectGuid>& Pending()
+    {
+        static std::unordered_set<ObjectGuid>* pending = new std::unordered_set<ObjectGuid>();
+        return *pending;
+    }
+
     ObjectGuid m_botGuid;
+    bool m_registered = false;
 };
 
 // Level reset or skip after a natural level up, which GiveLevel reports on the map thread
