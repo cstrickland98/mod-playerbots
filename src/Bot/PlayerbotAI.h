@@ -500,6 +500,9 @@ public:
 
     // The view this bot published at the end of its last update, for other bots (BotView.h); any thread
     [[nodiscard]] BotView GetPublishedView() const { return viewSlots.Read(); }
+    // Called by the bot's engines whenever their strategies or strategy type mask change, so the bot view recomputes
+    // what it derives from strategies only then (PublishView)
+    void NoteStrategyChange() { ++strategyChanges; }
     // Counts this bot's updates: odd while one runs, so a value may keep a unit it resolved for the rest of the update
     [[nodiscard]] uint32 GetUpdateSerial() const { return updateSerial; }
 
@@ -822,7 +825,9 @@ protected:
 
     uint32 updateSerial = 0;
     BotViewSlots viewSlots;
-    uint32 viewStrategyChanges = 0;  // sum of the engines' GetStrategyChanges when viewStrategyFlags was computed
+    uint32 strategyChanges = 0;      // NoteStrategyChange
+    uint32 viewStrategyChanges = 0;  // strategyChanges when viewStrategyFlags was computed
+    uint8 viewSlowAge = 0;           // updates since PublishView last read the view's slow fields
     uint32 viewStrategyFlags = 0;    // the BotView flags derived from strategies
     uint8 viewSpecTab = 0;           // AiFactory::GetPlayerSpecTab, computed with viewStrategyFlags
     uint8 viewLevel = 0;             // the bot's level then: talents change with it

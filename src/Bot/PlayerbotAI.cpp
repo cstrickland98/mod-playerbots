@@ -844,11 +844,6 @@ void PlayerbotAI::PublishView()
     if (!Acore::MapThreading::ColourPassesConfigured())
         return;
 
-    uint32 strategyChanges = 0;
-    for (uint8 i = 0; i < BOT_STATE_MAX; ++i)
-        if (engines[i])
-            strategyChanges += engines[i]->GetStrategyChanges();
-
     // Strategies and talents change rarely: what derives from them is recomputed only when they did
     if (!viewStrategyFlagsValid || strategyChanges != viewStrategyChanges || bot->GetLevel() != viewLevel)
     {
@@ -881,9 +876,32 @@ void PlayerbotAI::PublishView()
         viewRtiCcTarget = dynamic_cast<UnitCalculatedValue*>(aiObjectContext->GetUntypedValue("rti cc target"));
     }
 
+    // The slow fields (rpg and travel targets, raid target icons, grouper and guilder type, the last long move) change
+    // over seconds; each lives in its own object, and reading them all on every update cost more than the rest of
+    // the view. They are read again every SLOW_REFRESH_UPDATES updates, staggered across bots, and carried over from
+    // the published copy in between, so another bot may see them up to that many updates late.
+    constexpr uint8 SLOW_REFRESH_UPDATES = 4;
+    BotView const& published = viewSlots.Current();
+    bool refreshSlow = !published.HasFlag(BotView::FLAG_PUBLISHED);
+    if (refreshSlow)
+        viewSlowAge = static_cast<uint8>(bot->GetGUID().GetCounter() % SLOW_REFRESH_UPDATES);
+    else if (++viewSlowAge >= SLOW_REFRESH_UPDATES)
+    {
+        viewSlowAge = 0;
+        refreshSlow = true;
+    }
+
     BotView& view = viewSlots.BeginWrite();
-    view = BotView();
-    view.flags = BotView::FLAG_PUBLISHED | viewStrategyFlags;
+    if (refreshSlow)
+        view = BotView();
+    else
+    {
+        view = published;
+        view.flags &= BotView::SLOW_FLAGS;
+        view.activityMask = 0;
+    }
+
+    view.flags |= BotView::FLAG_PUBLISHED | viewStrategyFlags;
     view.specTab = viewSpecTab;
 
     if (HasGameClientMaster())
@@ -897,15 +915,20 @@ void PlayerbotAI::PublishView()
         if (allowActive[type])
             view.activityMask |= uint16(1u << type);
 
+    view.currentTarget = viewCurrentTarget ? viewCurrentTarget->GetGuid() : ObjectGuid::Empty;
+    view.rtiCcTarget = viewRtiCcTarget ? viewRtiCcTarget->GetGuid() : ObjectGuid::Empty;
+
+    if (!refreshSlow)
+    {
+        viewSlots.Publish();
+        return;
+    }
+
     view.grouperType = static_cast<uint8>(GetGrouperType());
     view.guilderType = static_cast<uint8>(GetGuilderType());
 
     if (viewRpgTarget)
         view.rpgTarget = viewRpgTarget->Get();
-    if (viewCurrentTarget)
-        view.currentTarget = viewCurrentTarget->GetGuid();
-    if (viewRtiCcTarget)
-        view.rtiCcTarget = viewRtiCcTarget->GetGuid();
     if (viewRti)
         view.rtiIndex = static_cast<int8>(RtiTargetValue::GetRtiIndex(viewRti->Get()));
     if (viewRtiCc)

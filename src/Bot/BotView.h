@@ -39,6 +39,9 @@ struct BotView
         FLAG_TRAVEL_GROUP_COPY  = 0x0400    // the travel target was copied from a group member
     };
 
+    // The flags that PlayerbotAI::PublishView refreshes with the slow fields only
+    static constexpr uint32 SLOW_FLAGS = FLAG_LONG_MOVE | FLAG_TRAVEL_GROUP_COPY;
+
     uint32 flags = 0;
     uint16 activityMask = 0;        // bit n: the last answer of AllowActivity(ActivityType n)
     uint8 grouperType = 0;          // GrouperType
@@ -78,6 +81,8 @@ class BotViewSlots
 public:
     // The latest published copy; any thread
     [[nodiscard]] BotView Read() const { return _slots[_index.load(std::memory_order_acquire)]; }
+    // The latest published copy, by reference; the bot's own update only (the only writer)
+    [[nodiscard]] BotView const& Current() const { return _slots[_index.load(std::memory_order_relaxed)]; }
 
     // The slot to fill next; the bot's own update only, followed by Publish
     [[nodiscard]] BotView& BeginWrite() { return _slots[_index.load(std::memory_order_relaxed) ^ 1u]; }

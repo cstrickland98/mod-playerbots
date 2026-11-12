@@ -87,9 +87,6 @@ public:
 
     void removeActionExecutionListener(ActionExecutionListener* listener) { actionExecutionListeners.Remove(listener); }
     bool HasStrategyType(StrategyType type) { return strategyTypeMask & type; }
-    // Changes whenever the strategies or the strategy type mask change, so the bot view (PlayerbotAI::PublishView)
-    // recomputes what it derives from strategies only then
-    uint32 GetStrategyChanges() const { return strategyChanges; }
     bool HasTargetExclusions() const { return hasTargetExclusions; }
     std::vector<Multiplier*> const& GetMultipliers() const { return multipliers; }
     virtual ~Engine(void);
@@ -131,7 +128,6 @@ protected:
     float lastRelevance;
     std::string lastAction;
     uint32 strategyTypeMask;
-    uint32 strategyChanges = 0;
     bool hasTargetExclusions = false;
     // Union of the strategies' action node creators; one shared copy per distinct strategy set
     using ActionNodeCreators = std::unordered_map<std::string, NamedObjectFactory<ActionNode>::ObjectCreator>;
