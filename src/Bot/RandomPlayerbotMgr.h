@@ -14,6 +14,8 @@
 #include "PlayerbotMgr.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <unordered_set>
@@ -72,6 +74,20 @@ struct BattlegroundInfo
         }
         return slots;
     }
+};
+
+// Battleground queue state by queue type and bracket, as RandomPlayerbotMgr::CheckBgQueue counts it
+using BattlegroundDataMap = std::map<uint32, std::map<uint32, BattlegroundInfo>>;
+
+// The counts a bot adds to when it queues, until CheckBgQueue counts the queues again
+// (RandomPlayerbotMgr::AddBattlegroundJoins)
+enum class BattlegroundJoin : uint8
+{
+    RatedArena,     // BattlegroundInfo::ratedArenaBotCount
+    SkirmishArena,  // skirmishArenaBotCount
+    Alliance,       // bgAllianceBotCount
+    Horde,          // bgHordeBotCount
+    Max
 };
 
 class ChatHandler;
@@ -191,7 +207,16 @@ public:
     ObjectGuid GetBattleMasterGUID(Player* bot, BattlegroundTypeId bgTypeId);
     CreatureData const* GetCreatureDataByEntry(uint32 entry);
     void LoadBattleMastersCache();
-    std::map<uint32, std::map<uint32, BattlegroundInfo>> BattlegroundData;
+    // Written only by CheckBgQueue, on the thread that runs it. Bots, which run on map threads, read the copy it
+    // publishes at the end (GetBattlegroundInfo) and count their own joins apart (AddBattlegroundJoins).
+    // mt-check: allow MT010 only the thread running CheckBgQueue uses it; others read the published copy
+    BattlegroundDataMap BattlegroundData;
+    // The state CheckBgQueue last published for a queue type and bracket, an empty one before the first; any thread
+    [[nodiscard]] std::shared_ptr<BattlegroundInfo const> GetBattlegroundInfo(uint32 queueTypeId,
+                                                                              uint32 bracketId) const;
+    // Bots counted as queued for a queue type and bracket since that state was published; any thread
+    [[nodiscard]] uint32 GetBattlegroundJoins(uint32 queueTypeId, uint32 bracketId, BattlegroundJoin join) const;
+    void AddBattlegroundJoins(uint32 queueTypeId, uint32 bracketId, BattlegroundJoin join, uint32 count);
     std::map<uint32, std::map<uint32, std::map<TeamId, uint32>>> VisualBots;
     std::map<uint32, std::map<uint32, std::map<uint32, uint32>>> Supporters;
     std::map<TeamId, std::vector<uint32>> LfgDungeons;
@@ -279,6 +304,13 @@ private:
     void LoadRandomBotRoster();
     void GetBots();
     std::vector<uint32> GetBgBots(uint32 bracket);
+    // End of CheckBgQueue: publishes a copy of BattlegroundData and clears the join counts, which it now includes
+    void PublishBattlegroundData();
+    mutable std::mutex battlegroundDataLock;  // guards the battlegroundDataPublished pointer, not what it points to
+    std::shared_ptr<BattlegroundDataMap const> battlegroundDataPublished;
+    using BattlegroundBracketJoins = std::array<std::atomic<uint32>, std::size_t(BattlegroundJoin::Max)>;
+    std::array<std::array<BattlegroundBracketJoins, MAX_BATTLEGROUND_BRACKETS>, MAX_BATTLEGROUND_QUEUE_TYPES>
+        battlegroundJoins{};
     time_t BgCheckTimer;
     time_t LfgCheckTimer;
     time_t PlayersCheckTimer;

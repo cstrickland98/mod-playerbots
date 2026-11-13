@@ -1422,7 +1422,60 @@ void RandomPlayerbotMgr::CheckBgQueue()
         updateBGInstanceCount(BATTLEGROUND_QUEUE_WS, wsBrackets, randomBotAutoJoinBGWSCount);
     }
 
+    PublishBattlegroundData();
     LogBattlegroundInfo();
+}
+
+void RandomPlayerbotMgr::PublishBattlegroundData()
+{
+    std::shared_ptr<BattlegroundDataMap const> published =
+        std::make_shared<BattlegroundDataMap const>(BattlegroundData);
+    {
+        std::lock_guard<std::mutex> guard(battlegroundDataLock);
+        battlegroundDataPublished.swap(published);
+    }
+
+    // The new copy counts every bot already in a queue
+    for (auto& queueJoins : battlegroundJoins)
+        for (auto& bracketJoins : queueJoins)
+            for (std::atomic<uint32>& joins : bracketJoins)
+                joins.store(0, std::memory_order_relaxed);
+}
+
+std::shared_ptr<BattlegroundInfo const> RandomPlayerbotMgr::GetBattlegroundInfo(uint32 queueTypeId,
+                                                                                uint32 bracketId) const
+{
+    static BattlegroundInfo const none;
+
+    std::shared_ptr<BattlegroundDataMap const> published;
+    {
+        std::lock_guard<std::mutex> guard(battlegroundDataLock);
+        published = battlegroundDataPublished;
+    }
+
+    if (published)
+        if (auto queue = published->find(queueTypeId); queue != published->end())
+            if (auto bracket = queue->second.find(bracketId); bracket != queue->second.end())
+                return std::shared_ptr<BattlegroundInfo const>(published, &bracket->second);
+
+    return std::shared_ptr<BattlegroundInfo const>(std::shared_ptr<BattlegroundInfo const>(), &none);
+}
+
+uint32 RandomPlayerbotMgr::GetBattlegroundJoins(uint32 queueTypeId, uint32 bracketId, BattlegroundJoin join) const
+{
+    if (queueTypeId >= MAX_BATTLEGROUND_QUEUE_TYPES || bracketId >= MAX_BATTLEGROUND_BRACKETS)
+        return 0;
+
+    return battlegroundJoins[queueTypeId][bracketId][std::size_t(join)].load(std::memory_order_relaxed);
+}
+
+void RandomPlayerbotMgr::AddBattlegroundJoins(uint32 queueTypeId, uint32 bracketId, BattlegroundJoin join,
+                                              uint32 count)
+{
+    if (queueTypeId >= MAX_BATTLEGROUND_QUEUE_TYPES || bracketId >= MAX_BATTLEGROUND_BRACKETS)
+        return;
+
+    battlegroundJoins[queueTypeId][bracketId][std::size_t(join)].fetch_add(count, std::memory_order_relaxed);
 }
 
 void RandomPlayerbotMgr::LogBattlegroundInfo()
