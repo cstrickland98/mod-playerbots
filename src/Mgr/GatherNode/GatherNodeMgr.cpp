@@ -197,8 +197,9 @@ GameObject* GatherNodeMgr::FindLiveNode(Map* map, ObjectGuid::LowType spawnId)
 {
     auto const storeGuard = map->LockObjectsStoreForRead();
     auto bounds = map->GetGameObjectBySpawnIdStore().equal_range(spawnId);
+    // The node may stand in another map task's area, where its own task respawns and despawns it: published reads
     for (auto it = bounds.first; it != bounds.second; ++it)
-        if (it->second->isSpawned() && it->second->GetGoState() == GO_STATE_READY)
+        if (it->second->IsPublishedSpawned() && it->second->GetPublishedGoState() == GO_STATE_READY)
             return it->second;
 
     return nullptr;
