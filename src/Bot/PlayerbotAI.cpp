@@ -4892,6 +4892,10 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
     if (!IsValidPlayer(bot))
         return false;
 
+    // Another task may be adding or removing the target's auras: skip it, as the party member values do
+    if (target != bot && !CanReadContainers(target))
+        return false;
+
     bool isFriend = bot->IsFriendlyTo(target);
 
     Unit::VisibleAuraMap const* visibleAuras = target->GetVisibleAuras();
