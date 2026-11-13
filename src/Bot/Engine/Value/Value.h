@@ -321,11 +321,19 @@ public:
     // The unit, in the world; nullptr when it is gone
     Unit* Resolve(PlayerbotAI* botAI);
     ObjectGuid GetGuid() const { return guid; }
+    // Copies the GUID to *target now and on every later Store, the only writer of the GUID; nullptr stops it
+    void MirrorGuidTo(ObjectGuid* target)
+    {
+        mirror = target;
+        if (mirror)
+            *mirror = guid;
+    }
 
 private:
     ObjectGuid guid;
     Unit* unit = nullptr;
     uint32 serial = 0;  // the bot's update serial when unit was resolved; odd while that update runs
+    ObjectGuid* mirror = nullptr;
 };
 
 class UnitCalculatedValue : public CalculatedValue<Unit*>
@@ -340,6 +348,7 @@ public:
     void Set(Unit* unit) override;
     // The unit's GUID as last calculated or set, without resolving it
     ObjectGuid GetGuid() const { return unitRef.GetGuid(); }
+    void MirrorGuidTo(ObjectGuid* target) { unitRef.MirrorGuidTo(target); }
 
 private:
     UnitValueRef unitRef;
@@ -417,6 +426,7 @@ public:
     void Reset() override;
     // The unit's GUID as last set, without resolving it
     ObjectGuid GetGuid() const { return unitRef.GetGuid(); }
+    void MirrorGuidTo(ObjectGuid* target) { unitRef.MirrorGuidTo(target); }
 
 private:
     UnitValueRef unitRef;

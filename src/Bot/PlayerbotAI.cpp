@@ -872,8 +872,11 @@ void PlayerbotAI::PublishView()
         viewLastLongMove = aiObjectContext->GetValue<WorldPosition>("last long move");
         viewRti = aiObjectContext->GetValue<std::string>("rti");
         viewRtiCc = aiObjectContext->GetValue<std::string>("rti cc");
-        viewCurrentTarget = dynamic_cast<UnitManualSetValue*>(aiObjectContext->GetUntypedValue("current target"));
-        viewRtiCcTarget = dynamic_cast<UnitCalculatedValue*>(aiObjectContext->GetUntypedValue("rti cc target"));
+        // Their GUIDs are read on every publish: mirrored into this object, they cost no cache miss on the values
+        if (auto* currentTarget = dynamic_cast<UnitManualSetValue*>(aiObjectContext->GetUntypedValue("current target")))
+            currentTarget->MirrorGuidTo(&viewCurrentTargetGuid);
+        if (auto* rtiCcTarget = dynamic_cast<UnitCalculatedValue*>(aiObjectContext->GetUntypedValue("rti cc target")))
+            rtiCcTarget->MirrorGuidTo(&viewRtiCcTargetGuid);
     }
 
     // The slow fields (rpg and travel targets, raid target icons, grouper and guilder type, the last long move) change
@@ -915,8 +918,8 @@ void PlayerbotAI::PublishView()
         if (allowActive[type])
             view.activityMask |= uint16(1u << type);
 
-    view.currentTarget = viewCurrentTarget ? viewCurrentTarget->GetGuid() : ObjectGuid::Empty;
-    view.rtiCcTarget = viewRtiCcTarget ? viewRtiCcTarget->GetGuid() : ObjectGuid::Empty;
+    view.currentTarget = viewCurrentTargetGuid;
+    view.rtiCcTarget = viewRtiCcTargetGuid;
 
     if (!refreshSlow)
     {

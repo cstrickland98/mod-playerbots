@@ -127,6 +127,8 @@ void UnitValueRef::Store(Unit* storedUnit, uint32 updateSerial)
     guid = storedUnit ? storedUnit->GetGUID() : ObjectGuid::Empty;
     unit = storedUnit;
     serial = updateSerial;
+    if (mirror)
+        *mirror = guid;
 }
 
 Unit* UnitValueRef::Resolve(PlayerbotAI* botAI)

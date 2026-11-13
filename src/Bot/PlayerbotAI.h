@@ -51,8 +51,6 @@ class Spell;
 class SpellInfo;
 class TravelTarget;
 class Unit;
-class UnitCalculatedValue;
-class UnitManualSetValue;
 class WorldObject;
 class WorldPosition;
 
@@ -838,8 +836,8 @@ protected:
     Value<WorldPosition>* viewLastLongMove = nullptr;
     Value<std::string>* viewRti = nullptr;
     Value<std::string>* viewRtiCc = nullptr;
-    UnitManualSetValue* viewCurrentTarget = nullptr;
-    UnitCalculatedValue* viewRtiCcTarget = nullptr;
+    ObjectGuid viewCurrentTargetGuid;  // "current target"'s GUID, kept by the value itself (MirrorGuidTo)
+    ObjectGuid viewRtiCcTargetGuid;    // "rti cc target"'s GUID, kept the same way
 };
 
 #endif
