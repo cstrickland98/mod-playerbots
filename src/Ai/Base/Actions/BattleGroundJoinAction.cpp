@@ -907,12 +907,10 @@ bool BGStatusAction::Execute(Event event)
                        !(bot->GetGroup() || botAI->GetMaster())))
         {
             //TeamId teamId = bot->GetTeamId(); //not used, line marked for removal.
-            bool realPlayers = false;
-            if (isRated)
-                realPlayers = bgInfo->ratedArenaPlayerCount > 0;
-            else
-                realPlayers =
-                    bgInfo->skirmishArenaPlayerCount > 0;
+            std::shared_ptr<BattlegroundInfo const> const bgInfo =
+                sRandomPlayerbotMgr.GetBattlegroundInfo(queueTypeId, bracketId);
+            bool const realPlayers =
+                isRated ? bgInfo->ratedArenaPlayerCount > 0 : bgInfo->skirmishArenaPlayerCount > 0;
 
             if (realPlayers)
                 return false;
