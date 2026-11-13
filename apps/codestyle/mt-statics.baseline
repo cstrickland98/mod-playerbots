@@ -72,7 +72,6 @@ MT020	src/Bot/Factory/PlayerbotFactory.h	static std::vector<uint32> enchantSpell
 MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::map<ArenaType, std::vector<uint32>> _botArenaTeamRegistry;
 MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::map<ArenaType, uint32> _configTargets;
 MT020	src/Bot/Factory/RandomPlayerbotFactory.h	static inline std::vector<std::string> _availableArenaTeamNames;
-MT020	src/Bot/PlayerbotAI.h	static std::vector<std::string> dispel_whitelist;
 MT020	src/Bot/PlayerbotMgr.h	static std::unordered_map<ObjectGuid, PendingBotLogin> botLoading;
 MT020	src/Bot/RandomPlayerbotMgr.cpp	static time_t missingBotsTimer = 0;
 MT020	src/Mgr/Item/BisListMgr.h	static BisListMgr inst;

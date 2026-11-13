@@ -179,7 +179,7 @@ int GetRoleSpecTab(Player* player, PlayerbotAI* botAI, bool live)
 }
 }  // namespace
 
-std::vector<std::string> PlayerbotAI::dispel_whitelist = {
+std::vector<std::string> const PlayerbotAI::dispel_whitelist = {
     "mutating injection",
     "frostbolt",
 };
@@ -4953,7 +4953,7 @@ bool PlayerbotAI::canDispel(SpellInfo const* spellInfo, uint32 dispelType)
         return true;
     }
 
-    for (std::string& wl : dispel_whitelist)
+    for (std::string const& wl : dispel_whitelist)
     {
         if (strcmpi((char const*)spellInfo->SpellName[0], wl.c_str()) == 0)
         {

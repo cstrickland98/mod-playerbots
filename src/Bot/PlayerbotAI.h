@@ -706,7 +706,7 @@ public:
 
     bool CanMove();
     bool IsInRealGuild();
-    static std::vector<std::string> dispel_whitelist;
+    static std::vector<std::string> const dispel_whitelist;
     bool EqualLowercaseName(std::string s1, std::string s2);
     InventoryResult CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool swap, bool not_loading = true) const;
     uint8 FindEquipSlot(ItemTemplate const* proto, uint32 slot, bool swap) const;
