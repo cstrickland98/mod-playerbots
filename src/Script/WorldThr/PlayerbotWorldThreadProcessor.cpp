@@ -134,16 +134,20 @@ void PlayerbotWorldThreadProcessor::ProcessBatch()
                 LOG_DEBUG("playerbots", "Operation failed: {}", operation->GetName());
             }
         }
+        // A throwing operation is dropped, also a must-happen one: run again, it would most likely throw again and
+        // block the queue. The log says which kind it was, since a dropped must-happen change leaves state wrong
         catch (std::exception const& e)
         {
-            LOG_ERROR("playerbots", "Exception in operation {}: {}", operation->GetName(), e.what());
+            LOG_ERROR("playerbots", "Exception in {} operation {}, dropped: {}",
+                      operation->MustHappen() ? "must-happen" : "best-effort", operation->GetName(), e.what());
 
             std::lock_guard<std::mutex> statsLock(m_statsMutex);
             m_stats.totalOperationsFailed++;
         }
         catch (...)
         {
-            LOG_ERROR("playerbots", "Unknown exception in operation {}", operation->GetName());
+            LOG_ERROR("playerbots", "Unknown exception in {} operation {}, dropped",
+                      operation->MustHappen() ? "must-happen" : "best-effort", operation->GetName());
 
             std::lock_guard<std::mutex> statsLock(m_statsMutex);
             m_stats.totalOperationsFailed++;
