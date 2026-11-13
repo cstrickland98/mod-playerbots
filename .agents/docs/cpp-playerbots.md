@@ -51,10 +51,11 @@ grid of its grid. On top of the rules above:
 - Read other bots through their bot view, and other units through published fields (`GetPublished*()`). Read
   another unit's containers (auras, threat list, current spell, motion master) only when
   `CanReadContainers(unit)`. Never call into another bot's `PlayerbotAI` (checker rule MT070).
-- Write another bot only through `PostToBot(guid, fn)`.
+- Write another bot only through `PostToBot(guid, fn)` (or `PostToBotNextUpdate`).
 - Never call a `WorldSession::Handle*` handler directly (MT050). Queue the packet; when the next line needs the
-  handler's result, wrap the call in `RunInSerialLane(fn)`. Both `PostToBot` and `RunInSerialLane` are being added;
-  until they land, leave such calls as they are and do not add new ones.
+  handler's result, wrap the call in `RunInSerialLane(fn)`.
+- Module scripts that may run in a colour pass are certified in `src/Script/PlayerbotsMapThreadingAllowlist.cpp`
+  (`AddMapThreadingScriptAllowTable`), one row per script with its scope and the evidence, as in the core allowlist.
 - World-state changes (logout, LFG, BG queues, group, guild, trade, loot rolls) go through
   `PlayerbotWorldThreadProcessor`.
 - Walk group members through `Group::LockedMembers()` and resolve each GUID; never call `HandleCommand`, AI or
