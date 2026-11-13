@@ -8,6 +8,7 @@
 #include "CellImpl.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "MapThreading.h"
 #include "NearestGameObjects.h"
 #include "ObjectGuid.h"
 #include "Playerbots.h"
@@ -132,6 +133,9 @@ GuidVector PossibleNewRpgTargetsValue::Calculate()
     else
         range = searchRange;
 
+    // In a map update on several threads, no wider than the bot's task may search; unchanged on one thread
+    range = Acore::MapThreading::CapSearchRadius(*bot->GetMap(), bot->GetPositionX(), bot->GetPositionY(), range);
+
     std::list<Unit*> targets;
     FindUnits(targets);
 
@@ -186,7 +190,10 @@ const std::vector<GameobjectTypes> PossibleNewRpgGameObjectsValue::allowedGOFlag
 
 GuidVector PossibleNewRpgGameObjectsValue::Calculate()
 {
-    float const range = PossibleNewRpgTargetsValue::GetSearchRange(bot);
+    // In a map update on several threads, no wider than the bot's task may search; unchanged on one thread
+    float const range = Acore::MapThreading::CapSearchRadius(*bot->GetMap(), bot->GetPositionX(),
+                                                              bot->GetPositionY(),
+                                                              PossibleNewRpgTargetsValue::GetSearchRange(bot));
 
     std::list<GameObject*> targets;
     AnyGameObjectInObjectRangeCheck u_check(bot, range);
