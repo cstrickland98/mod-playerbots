@@ -83,6 +83,8 @@ public:
 
 void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId)
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     if (botLoading.find(playerGuid) != botLoading.end())
         return;
 
@@ -192,6 +194,8 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
 
 void PlayerbotHolder::AbandonPendingLogin(ObjectGuid guid)
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     auto itr = botLoading.find(guid);
     if (itr != botLoading.end())
         itr->second.failed = true;
@@ -199,6 +203,8 @@ void PlayerbotHolder::AbandonPendingLogin(ObjectGuid guid)
 
 void PlayerbotHolder::UpdatePendingLogins()
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     if (botLoading.empty())
         return;
 
@@ -231,6 +237,8 @@ void PlayerbotHolder::UpdatePendingLogins()
 
 void PlayerbotHolder::ClearPendingLogins()
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     for (auto const& [guid, pending] : botLoading)
     {
         pending.session->LogoutPlayer(true);
@@ -249,6 +257,8 @@ bool PlayerbotHolder::IsAccountLinked(uint32 accountId, uint32 linkedAccountId)
 
 void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder const& holder, WorldSession* botSession)
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     uint32 botAccountId = holder.GetAccountId();
 
     botSession->HandlePlayerLoginFromDB(holder);  // will delete lqh

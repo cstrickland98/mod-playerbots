@@ -749,6 +749,8 @@ bool RandomPlayerbotMgr::IsAddClassAccount(uint32 accountId) const
 // Finally, Phase 4 is reached if and only if the value of RandomBotAccountCount is lower than it should.
 uint32 RandomPlayerbotMgr::AddRandomBots()
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     uint32 maxAllowedBotCount = GetEventValue(0, "bot_count");
     static time_t missingBotsTimer = 0;
 

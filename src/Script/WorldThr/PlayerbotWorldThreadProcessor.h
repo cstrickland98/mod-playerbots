@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PLAYERBOTWORLDTHREADPROCESSOR_H
 #define PLAYERBOTS_PLAYERBOTWORLDTHREADPROCESSOR_H
 
+#include "Errors.h"
 #include "Log.h"
 #include "PlayerbotOperation.h"
 #include <memory>
@@ -121,6 +122,10 @@ public:
 
     bool IsEnabled() const { return m_enabled; }
 
+    // Whether the caller may touch state kept for the world thread only: it is the world thread, or no map update
+    // runs (startup, shutdown)
+    static bool InWorldThreadContext();
+
 private:
     PlayerbotWorldThreadProcessor()
     : m_enabled(true),
@@ -175,5 +180,14 @@ private:
     uint32 m_timeSinceLastUpdate;
     uint32 m_updateInterval;  // Minimum ms between updates
 };
+
+// Builds with map-thread checks assert that state kept for the world thread only is not touched by a map thread
+#ifdef ACORE_MAP_THREAD_CHECKS
+#define ASSERT_PLAYERBOTS_WORLD_THREAD() \
+    ASSERT(PlayerbotWorldThreadProcessor::InWorldThreadContext(), \
+           "Playerbots world-thread-only state touched by another thread during a map update")
+#else
+#define ASSERT_PLAYERBOTS_WORLD_THREAD() ((void)0)
+#endif
 
 #endif

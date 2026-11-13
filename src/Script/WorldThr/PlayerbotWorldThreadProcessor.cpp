@@ -6,6 +6,8 @@
 
 #include "PlayerbotWorldThreadProcessor.h"
 #include "Log.h"
+#include "MapMgr.h"
+#include "MapThreading.h"
 #include "Timer.h"
 #include <algorithm>
 
@@ -220,6 +222,11 @@ void PlayerbotWorldThreadProcessor::ClearQueue()
         m_operationQueue.pop();
 
     UpdateQueueSizeStatsLocked();
+}
+
+bool PlayerbotWorldThreadProcessor::InWorldThreadContext()
+{
+    return !Acore::MapThreading::IsMapUpdateRunning() || sMapMgr->IsWorldThread();
 }
 
 PlayerbotWorldThreadProcessor::Statistics PlayerbotWorldThreadProcessor::GetStatistics() const

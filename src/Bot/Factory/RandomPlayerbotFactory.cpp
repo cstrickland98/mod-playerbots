@@ -860,6 +860,8 @@ bool RandomPlayerbotFactory::IsBotArenaTeam(ArenaTeam const* team)
 
 void RandomPlayerbotFactory::LoadArenaTeamData()
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     _configTargets = {
         {ARENA_TYPE_2v2, sPlayerbotAIConfig.RandomBotArenaTeam2v2Count},
         {ARENA_TYPE_3v3, sPlayerbotAIConfig.RandomBotArenaTeam3v3Count},
@@ -963,6 +965,8 @@ void RandomPlayerbotFactory::AssignBotToArenaTeam(Player* bot)
 
 void RandomPlayerbotFactory::AssignBotToArenaTeamInternal(Player* bot)
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     // Check if bot has team, only one per bot to avoid queue conflicts
     for (uint8 arenaSlot = ARENA_SLOT_2v2; arenaSlot <= ARENA_SLOT_5v5; ++arenaSlot)
     {
@@ -1058,6 +1062,8 @@ void RandomPlayerbotFactory::CreateBotArenaTeam(Player* bot, ArenaType type)
 
 uint32 RandomPlayerbotFactory::GetBotArenaTeamCount(ArenaType type)
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     auto it = _botArenaTeamRegistry.find(type);
     return it != _botArenaTeamRegistry.end() ? static_cast<uint32>(it->second.size()) : 0;
 }
@@ -1084,6 +1090,8 @@ void RandomPlayerbotFactory::CollectJoinableBotArenaTeams(ArenaType type, TeamId
 
 void RandomPlayerbotFactory::DeleteBotArenaTeams()
 {
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
     LOG_INFO("playerbots", "Deleting random bot arena teams...");
 
     std::vector<uint32> teamsToDisband;
