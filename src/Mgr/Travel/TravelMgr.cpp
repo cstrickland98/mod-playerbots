@@ -1128,7 +1128,7 @@ std::vector<WorldPosition*> TravelDestination::nextPoint(WorldPosition* pos, boo
 
 bool TravelDestination::isFull(bool ignoreFull)
 {
-    if (!ignoreFull && maxVisitors > 0 && visitors >= maxVisitors)
+    if (!ignoreFull && maxVisitors > 0 && getVisitors() >= maxVisitors)
         return true;
 
     if (maxVisitorsPerPoint > 0)
