@@ -151,6 +151,11 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
     if (!attacker->IsVisible() || !attacker->IsInWorld() || attacker->GetMapId() != bot->GetMapId())
         return false;
 
+    // The checks below read the unit's auras and threat list. A unit found map-wide (a raid icon, a prioritized
+    // target) may stand where another thread is changing them; it is far beyond any attack range then.
+    if (!PlayerbotAI::CanReadContainers(attacker))
+        return false;
+
     if (attacker->isDead() || attacker->HasSpiritOfRedemptionAura())
         return false;
 
