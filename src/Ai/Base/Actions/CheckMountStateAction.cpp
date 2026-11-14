@@ -526,17 +526,24 @@ int32 CheckMountStateAction::CalculateMasterMountSpeed(Player* master) const
     // check if bot has master and if master is self
     bool const noRealMaster = (!master || master == bot);
 
-    if (!noRealMaster && !bot->InBattleground())
+    // A far master (a bot another thread is updating) may be mounting at this moment: its mount aura is not read
+    // then, and a mounted master is matched with the bot's own best mount below. Always read with one thread per map.
+    bool const readMasterMount = !noRealMaster && PlayerbotAI::CanReadContainers(master);
+    if (!noRealMaster && !bot->InBattleground() && (readMasterMount || !master->IsMounted()))
     {
-        auto auraEffects = master->GetAuraEffectsByType(SPELL_AURA_MOUNTED);
-        if (!auraEffects.empty())
+        if (readMasterMount)
         {
-            SpellInfo const* masterSpell = auraEffects.front()->GetSpellInfo();
-            int32 effect1 = masterSpell->Effects[1].BasePoints;
-            int32 effect2 = masterSpell->Effects[2].BasePoints;
-            return std::max(effect1, effect2);
+            auto auraEffects = master->GetAuraEffectsByType(SPELL_AURA_MOUNTED);
+            if (!auraEffects.empty())
+            {
+                SpellInfo const* masterSpell = auraEffects.front()->GetSpellInfo();
+                int32 effect1 = masterSpell->Effects[1].BasePoints;
+                int32 effect2 = masterSpell->Effects[2].BasePoints;
+                return std::max(effect1, effect2);
+            }
         }
-        else if (masterInShapeshiftForm == FORM_FLIGHT_EPIC)
+
+        if (masterInShapeshiftForm == FORM_FLIGHT_EPIC)
             return 279;
         else if (masterInShapeshiftForm == FORM_FLIGHT)
             return 149;
@@ -557,17 +564,24 @@ uint32 CheckMountStateAction::GetMountType(Player* master) const
 {
     bool const noRealMaster = (!master || master == bot);
 
-    if (noRealMaster)
+    // A far master's mount aura is not read (CalculateMasterMountSpeed): a mounted one is matched by the bot's own
+    // best mount type
+    bool const readMasterMount = !noRealMaster && PlayerbotAI::CanReadContainers(master);
+    if (noRealMaster || (!readMasterMount && master->IsMounted()))
         return (!bot->InBattleground() && BotCanUseFlyingMount(bot)) ? 1 : 0;
 
-    auto auraEffects = master->GetAuraEffectsByType(SPELL_AURA_MOUNTED);
-    if (!auraEffects.empty())
+    if (readMasterMount)
     {
-        SpellInfo const* masterSpell = auraEffects.front()->GetSpellInfo();
-        return (masterSpell->Effects[1].ApplyAuraName == SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED ||
-                masterSpell->Effects[2].ApplyAuraName == SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED) ? 1 : 0;
+        auto auraEffects = master->GetAuraEffectsByType(SPELL_AURA_MOUNTED);
+        if (!auraEffects.empty())
+        {
+            SpellInfo const* masterSpell = auraEffects.front()->GetSpellInfo();
+            return (masterSpell->Effects[1].ApplyAuraName == SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED ||
+                    masterSpell->Effects[2].ApplyAuraName == SPELL_AURA_MOD_INCREASE_MOUNTED_FLIGHT_SPEED) ? 1 : 0;
+        }
     }
-    else if (masterInShapeshiftForm == FORM_FLIGHT || masterInShapeshiftForm == FORM_FLIGHT_EPIC)
+
+    if (masterInShapeshiftForm == FORM_FLIGHT || masterInShapeshiftForm == FORM_FLIGHT_EPIC)
         return 1;
 
     return 0;
