@@ -252,27 +252,42 @@ bool QuestAction::AcceptQuest(Quest const* quest, ObjectGuid questGiver)
         out << "Bags are full";
     else
     {
-        WorldPacket p(CMSG_QUESTGIVER_ACCEPT_QUEST);
-        uint32 unk1 = 0;
-        p << questGiver << questId << unk1;
-        p.rpos(0);
-        bot->GetSession()->HandleQuestgiverAcceptQuestOpcode(p);
-
-        if (bot->GetQuestStatus(questId) == QUEST_STATUS_NONE && sPlayerbotAIConfig.SyncQuestWithPlayer)
+        // The quest giver handler runs the quest giver's script and the quest accept hooks: in the bot's serial lane,
+        // with the lines that read its result. Queued (several threads per map), the bot reports the result when it
+        // runs, and the caller counts the quest as accepted.
+        return botAI->RunInSerialLane([questGiver, questId](Player* questBot, PlayerbotAI* questAI) -> bool
         {
-            Object* pObject = ObjectAccessor::GetObjectByTypeMask(*bot, questGiver,
-                                                                  TYPEMASK_UNIT | TYPEMASK_GAMEOBJECT | TYPEMASK_ITEM);
-            bot->AddQuest(quest, pObject);
-        }
+            Quest const* questInfo = sObjectMgr->GetQuestTemplate(questId);
+            if (!questInfo)
+                return false;
 
-        if (bot->GetQuestStatus(questId) != QUEST_STATUS_NONE && bot->GetQuestStatus(questId) != QUEST_STATUS_REWARDED)
-        {
-            BroadcastHelper::BroadcastQuestAccepted(botAI, bot, quest);
-            out << "Accepted " << chat->FormatQuest(quest);
-            botAI->TellMaster(out);
-            return true;
-        }
-        out << "Cannot accept";
+            WorldPacket p(CMSG_QUESTGIVER_ACCEPT_QUEST);
+            uint32 unk1 = 0;
+            p << questGiver << questId << unk1;
+            p.rpos(0);
+            questBot->GetSession()->HandleQuestgiverAcceptQuestOpcode(p);
+
+            if (questBot->GetQuestStatus(questId) == QUEST_STATUS_NONE && sPlayerbotAIConfig.SyncQuestWithPlayer)
+            {
+                Object* pObject = ObjectAccessor::GetObjectByTypeMask(
+                    *questBot, questGiver, TYPEMASK_UNIT | TYPEMASK_GAMEOBJECT | TYPEMASK_ITEM);
+                questBot->AddQuest(questInfo, pObject);
+            }
+
+            std::ostringstream result;
+            if (questBot->GetQuestStatus(questId) != QUEST_STATUS_NONE &&
+                questBot->GetQuestStatus(questId) != QUEST_STATUS_REWARDED)
+            {
+                BroadcastHelper::BroadcastQuestAccepted(questAI, questBot, questInfo);
+                result << "Accepted " << ChatHelper::FormatQuest(questInfo);
+                questAI->TellMaster(result);
+                return true;
+            }
+
+            result << "Cannot accept " << ChatHelper::FormatQuest(questInfo);
+            questAI->TellMaster(result);
+            return false;
+        });
     }
 
     out << " " << chat->FormatQuest(quest);
