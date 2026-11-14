@@ -1390,8 +1390,8 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
-    // Whispers and party chat from other bots arrive on the speaker's thread
-    if (bot && fromPlayer && !CanChange(bot))
+    // Whispers and party chat from other bots arrive on the speaker's thread, which may update another map
+    if (bot && fromPlayer && (!CanChange(bot) || Acore::MapThreading::IsCrossMapWrite(bot)))
     {
         QueueDeferredInput(deferredCommands, {type, text, fromPlayer->GetGUID()});
         return;
@@ -1574,8 +1574,9 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
     if (!bot || !bot->IsInWorld() || bot->IsDuringRemoveFromWorld())
         return;
 
-    // Sent from a grid task that does not own the bot: the opcodes below write the bot and its AI state
-    if (!CanChange(bot))
+    // Sent from a grid task that does not own the bot, or from another map's thread: the opcodes below write the bot
+    // and its AI state
+    if (!CanChange(bot) || Acore::MapThreading::IsCrossMapWrite(bot))
     {
         QueueDeferredInput(deferredBotPackets, packet);
         return;
