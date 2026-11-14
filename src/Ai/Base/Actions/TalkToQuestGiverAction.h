@@ -21,6 +21,9 @@ public:
 protected:
     bool ProcessQuest(Quest const* quest, Object* questGiver) override;
     bool TurnInQuest(Quest const* quest, Object* questGiver, std::ostringstream& out);
+    // CompleteQuest for the bot's master (SyncQuestForPlayer): now when this thread may change the master, otherwise
+    // at the end of the tick on the world thread. True when the quest was completed or the completion was queued.
+    bool CompleteMasterQuest(Player* master, uint32 questId);
 
 private:
     void RewardNoItem(Quest const* quest, Object* questGiver, std::ostringstream& out);

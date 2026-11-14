@@ -9,6 +9,8 @@
 #include "ChatHelper.h"
 #include "Event.h"
 #include "ItemUsageValue.h"
+#include "MapMgr.h"
+#include "MapThreading.h"
 #include "Object.h"
 #include "Playerbots.h"
 #include "QuestDef.h"
@@ -31,7 +33,7 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
         {
             QuestStatus masterStatus = master->GetQuestStatus(quest->GetQuestId());
             if (masterStatus == QUEST_STATUS_INCOMPLETE || masterStatus == QUEST_STATUS_FAILED)
-                isCompleted |= CompleteQuest(master, quest->GetQuestId());
+                isCompleted |= CompleteMasterQuest(master, quest->GetQuestId());
         }
     }
 
@@ -67,6 +69,42 @@ bool TalkToQuestGiverAction::ProcessQuest(Quest const* quest, Object* questGiver
     botAI->TellMaster(out);
 
     return isCompleted;
+}
+
+bool TalkToQuestGiverAction::CompleteMasterQuest(Player* master, uint32 questId)
+{
+    // The master is a real player: its bags, quest log and money change outside the colour passes only, and two of
+    // its bots in two grid tasks would write them at once. It may also be on another map, which its own thread
+    // updates. Always now with one thread per map, unless the master is on another map.
+    if (PlayerbotAI::CanChange(master) && !Acore::MapThreading::IsCrossMapWrite(master))
+        return CompleteQuest(master, questId);
+
+    ObjectGuid const masterGuid = master->GetGUID();
+    ObjectGuid const botGuid = bot->GetGUID();
+    sMapMgr->AtTickEnd([masterGuid, botGuid, questId]()
+    {
+        // mt-check: allow MT031 world thread at the end of the tick, the master may be on any map
+        Player* tickMaster = ObjectAccessor::FindConnectedPlayer(masterGuid);
+        // mt-check: allow MT031 world thread at the end of the tick, the bot may have changed maps
+        Player* tickBot = ObjectAccessor::FindConnectedPlayer(botGuid);
+        if (!tickMaster || !tickMaster->IsInWorld() || !tickBot)
+            return;
+
+        // mt-check: allow MT070 the calling bot's own AI, on the world thread while no map update runs
+        PlayerbotAI* tickBotAI = GET_PLAYERBOT_AI(tickBot);
+        if (!tickBotAI)
+            return;
+
+        // another of the master's bots may have completed it first
+        QuestStatus const status = tickMaster->GetQuestStatus(questId);
+        if (status != QUEST_STATUS_INCOMPLETE && status != QUEST_STATUS_FAILED)
+            return;
+
+        TalkToQuestGiverAction action(tickBotAI);
+        action.CompleteQuest(tickMaster, questId);
+    });
+
+    return true;
 }
 
 bool TalkToQuestGiverAction::TurnInQuest(Quest const* quest, Object* questGiver, std::ostringstream& out)
@@ -270,7 +308,7 @@ bool TurnInQueryQuestAction::Execute(Event event)
         {
             QuestStatus masterStatus = master->GetQuestStatus(quest->GetQuestId());
             if (masterStatus == QUEST_STATUS_INCOMPLETE || masterStatus == QUEST_STATUS_FAILED)
-                CompleteQuest(master, quest->GetQuestId());
+                CompleteMasterQuest(master, quest->GetQuestId());
         }
     }
 
