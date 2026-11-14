@@ -103,6 +103,12 @@ public:
     void InitGuild();
 
 private:
+    // Runs step on a new factory for this bot in its serial lane (PlayerbotAI::RunInSerialLane) when this thread may
+    // not change the bot's pet now: the pet can stand in a grid that another thread of the map updates. False, and
+    // nothing queued, when the pet may be changed now (always with one thread per map), the player is not a bot, or
+    // this factory runs a queued step already.
+    bool QueuePetStepIfNotChangeable(Pet* pet, void (PlayerbotFactory::*step)());
+
     enum class ProfessionSpecializationSpell : uint32
     {
         Weapon = 9787,
@@ -231,6 +237,8 @@ private:
     uint32 level;
     uint32 itemQuality;
     uint32 gearScoreLimit;
+    // Set on the factory QueuePetStepIfNotChangeable runs a queued pet step on, so that step never queues itself again
+    bool runsQueuedPetStep = false;
     static std::list<uint32> specialQuestIds;
     // Kept as creature entry, spell index and spell id, not pointers: `.reload trainer` rebuilds the core's trainer
     // storage, so the index is only a hint that is checked against the spell id.

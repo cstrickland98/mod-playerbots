@@ -1412,6 +1412,10 @@ void PlayerbotFactory::InitPetTalents()
         // LOG_INFO("playerbots", "{} init pet talents failed with no pet", bot->GetName().c_str());
         return;
     }
+
+    if (QueuePetStepIfNotChangeable(pet, &PlayerbotFactory::InitPetTalents))
+        return;
+
     CreatureTemplate const* ci = pet->GetCreatureTemplate();
     if (!ci)
     {
@@ -1553,9 +1557,30 @@ void PlayerbotFactory::InitPetTalents()
     bot->SendTalentsInfoData(true);
 }
 
+bool PlayerbotFactory::QueuePetStepIfNotChangeable(Pet* pet, void (PlayerbotFactory::*step)())
+{
+    if (runsQueuedPetStep || !botAI || PlayerbotAI::CanChange(pet))
+        return false;
+
+    // At the end of the pass on the map's thread, while no grid task runs, where the pet may be changed. When the bot's
+    // map runs no colour pass (the caller updates another map), the lane runs the step now, as it ran before.
+    botAI->RunInSerialLane([stepLevel = level, stepQuality = itemQuality, stepGearScore = gearScoreLimit,
+                            step](Player* laneBot, PlayerbotAI* /*laneAI*/)
+    {
+        PlayerbotFactory factory(laneBot, stepLevel, stepQuality, stepGearScore);
+        factory.runsQueuedPetStep = true;
+        (factory.*step)();
+    });
+    return true;
+}
+
 void PlayerbotFactory::InitPet()
 {
     Pet* pet = bot->GetPet();
+
+    // The pet does not move between grid tasks with the bot: it may stand in a grid another thread updates now
+    if (pet && QueuePetStepIfNotChangeable(pet, &PlayerbotFactory::InitPet))
+        return;
 
     if (!pet && bot->GetPetStable() && bot->GetPetStable()->CurrentPet)
         return;
