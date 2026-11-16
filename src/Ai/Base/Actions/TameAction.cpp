@@ -110,6 +110,21 @@ bool TameAction::Execute(Event event)
         return AbandonPet();
     }
 
+    // Renaming and taming change the bot's current pet: name, save, removal, and the new pet's set up in its place.
+    // The pet does not move between grid tasks with the bot, so it can stand in a grid another thread of the map
+    // updates now, or in the serial lane. The whole command then runs again in the bot's serial lane, at the end of
+    // the pass on the map's thread, where the pet may be changed. Always now with one thread per map.
+    bool const changesPet = !value.empty() && (mode == "name" || mode == "id" || mode == "family" || mode == "rename");
+    if (Pet* pet = botAI->GetBot()->GetPet(); changesPet && pet && !PlayerbotAI::CanChange(pet))
+    {
+        botAI->RunInSerialLane([source = event.GetSource(), param](Player* /*laneBot*/, PlayerbotAI* laneAI)
+        {
+            TameAction laneAction(laneAI);
+            laneAction.Execute(Event(source, param));
+        });
+        return true;
+    }
+
     // Try to process the command based on mode and value
     if (mode == "name" && !value.empty())
     {
