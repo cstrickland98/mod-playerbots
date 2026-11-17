@@ -1948,11 +1948,15 @@ void RandomPlayerbotMgr::RandomTeleport(Player* bot, std::vector<WorldLocation>&
         if (!map)
             continue;
 
-        AreaTableEntry const* zone = sAreaTableStore.LookupEntry(map->GetZoneId(bot->GetPhaseMask(), x, y, z));
+        // Without game object models: the map may be another one, whose own thread changes them meanwhile
+        uint32 zoneId = 0;
+        uint32 areaId = 0;
+        map->GetZoneAndAreaId(bot->GetPhaseMask(), zoneId, areaId, x, y, z, false);
+        AreaTableEntry const* zone = sAreaTableStore.LookupEntry(zoneId);
         if (!zone)
             continue;
 
-        AreaTableEntry const* area = sAreaTableStore.LookupEntry(map->GetAreaId(bot->GetPhaseMask(), x, y, z));
+        AreaTableEntry const* area = sAreaTableStore.LookupEntry(areaId);
         if (!area)
             continue;
 
