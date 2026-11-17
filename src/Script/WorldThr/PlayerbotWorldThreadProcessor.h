@@ -10,9 +10,14 @@
 #include "Errors.h"
 #include "Log.h"
 #include "PlayerbotOperation.h"
+#include <chrono>
+#include <deque>
 #include <memory>
 #include <mutex>
-#include <queue>
+#include <string>
+#include <typeindex>
+#include <unordered_map>
+#include <vector>
 
 /**
  * @brief Processes thread-unsafe bot operations in the world thread
@@ -26,6 +31,9 @@
  * - World thread processes operations via Update() (called from WorldScript::OnUpdate)
  * - Two FIFO queues: must-happen operations (uncapped, drained first) and best-effort operations
  *   (capped at m_maxQueueSize, dropped when full)
+ * - Each Update() runs at least a floor of must-happen operations, then drains to a time budget derived
+ *   from the world update diff; the budget grows while the oldest must-happen operation waits too long.
+ *   Best-effort operations run only in what is left of the budget
  * - Both queues protected by one mutex
  *
  * Usage:
@@ -35,6 +43,9 @@
 class PlayerbotWorldThreadProcessor
 {
 public:
+    using Clock = std::chrono::steady_clock;
+    using ClockFunction = Clock::time_point (*)();
+
     static PlayerbotWorldThreadProcessor& instance()
     {
         static PlayerbotWorldThreadProcessor instance;
@@ -46,9 +57,9 @@ public:
      * @brief Update and process queued operations (called from world thread)
      *
      * This method should be called from WorldScript::OnUpdate hook, which runs in the world thread.
-     * It processes a batch of queued operations.
+     * It drains the queues to a time budget derived from diff.
      *
-     * @param diff Time since last update in milliseconds
+     * @param diff Duration of the last world update in milliseconds
      */
     void Update(uint32 diff);
 
@@ -86,6 +97,9 @@ public:
      */
     QueueSizes GetQueueSizes() const;
 
+    // How long the oldest queued must-happen operation has waited, 0 when none is queued (thread-safe)
+    uint32 GetOldestMustHappenAgeMs() const;
+
     /**
      * @brief Clear all queued operations
      *
@@ -98,14 +112,24 @@ public:
      */
     struct Statistics
     {
+        uint64 totalOperationsQueued = 0;
         uint64 totalOperationsProcessed = 0;
         uint64 totalOperationsFailed = 0;
-        uint64 totalOperationsSkipped = 0;
+        uint64 totalOperationsSkipped = 0;      // no longer valid when their turn came
+        uint64 totalOperationsDropped = 0;      // best-effort queue was full
         uint32 currentQueueSize = 0;            // both queues combined
         uint32 currentMustHappenQueueSize = 0;
         uint32 currentBestEffortQueueSize = 0;
         uint32 maxQueueSize = 0;                // peak of currentQueueSize
-        uint32 averageExecutionTimeMs = 0;
+        uint32 averageExecutionTimeUs = 0;
+        uint32 oldestMustHappenAgeMs = 0;       // at the end of the last Update()
+        uint32 lastBudgetUs = 0;
+        uint32 lastBudgetUsedUs = 0;
+        uint32 budgetMultiplier = 1;            // above 1 while catching up on old must-happen operations
+        // Over the last report window
+        uint32 queuedPerSecond = 0;
+        uint32 processedPerSecond = 0;
+        uint32 budgetUsedPercent = 0;
     };
 
     Statistics GetStatistics() const;
@@ -122,63 +146,122 @@ public:
 
     bool IsEnabled() const { return m_enabled; }
 
+    // For tests only: replaces the clock used for queue stamps, budgets and timings. Set it before anything is queued
+    void SetClock(ClockFunction clock) { m_now = clock ? clock : &SteadyNow; }
+
+    // Adds the processor's counters to the core's per-minute map threading report. Call once, from the world thread
+    void RegisterReportCounters();
+
     // Whether the caller may touch state kept for the world thread only: it is the world thread, or no map update
     // runs (startup, shutdown)
     static bool InWorldThreadContext();
 
 private:
-    PlayerbotWorldThreadProcessor()
-    : m_enabled(true),
-    m_maxQueueSize(10000),
-    m_batchSize(100),
-    m_queueWarningThreshold(80),
-    m_timeSinceLastUpdate(0),
-    m_updateInterval(50)  // Process at least every 50ms
+    struct QueuedOperation
     {
-        LOG_INFO("playerbots", "PlayerbotWorldThreadProcessor initialized");
-    }
-    ~PlayerbotWorldThreadProcessor()
-    {
-        this->ClearQueue();
-    }
+        std::unique_ptr<PlayerbotOperation> operation;
+        Clock::time_point queuedAt;
+    };
 
-    /**
-     * @brief Process a single batch of operations
-     *
-     * Extracts operations from queue and executes them.
-     * Called internally by Update().
-     */
-    void ProcessBatch();
+    using OperationQueue = std::deque<QueuedOperation>;
+
+    // Queue state read under one lock of m_queueMutex
+    struct QueueSnapshot
+    {
+        QueueSizes sizes;
+        std::chrono::microseconds oldestMustHappenAge{0};
+        uint64 queued = 0;
+        uint64 dropped = 0;
+        uint32 peak = 0;
+    };
+
+    // Counters of one Update(), merged into m_stats under one lock
+    struct BatchStats
+    {
+        uint32 processed = 0;
+        uint32 failed = 0;
+        uint32 skipped = 0;
+        uint32 ran = 0;
+        std::chrono::microseconds executionTime{0};
+    };
+
+    struct OperationTypeStats
+    {
+        std::string name;
+        uint64 count = 0;
+        std::chrono::microseconds time{0};
+    };
+
+    // What the periodic backlog report adds up, world thread only
+    struct ReportWindow
+    {
+        Clock::time_point start;
+        bool started = false;
+        bool backlog = false;
+        uint32 updates = 0;
+        uint64 queuedAtStart = 0;
+        uint64 ran = 0;
+        std::chrono::microseconds budget{0};
+        std::chrono::microseconds budgetUsed{0};
+        std::chrono::microseconds oldestMustHappenAge{0};
+        std::unordered_map<std::type_index, OperationTypeStats> byType;
+    };
+
+    PlayerbotWorldThreadProcessor() { LOG_INFO("playerbots", "PlayerbotWorldThreadProcessor initialized"); }
+    ~PlayerbotWorldThreadProcessor() { this->ClearQueue(); }
+
+    static Clock::time_point SteadyNow() { return Clock::now(); }
+
+    std::chrono::microseconds NextBudget(uint32 diff, std::chrono::microseconds oldestMustHappenAge);
+
+    // Runs operations from the front of queue until it is empty, or minOperations ran and the budget is spent
+    uint32 DrainQueue(OperationQueue& queue, uint32 minOperations, Clock::time_point drainStart,
+                      std::chrono::microseconds budget, BatchStats& batch);
+
+    void RunOperation(PlayerbotOperation& operation, BatchStats& batch);
+
+    QueueSnapshot TakeSnapshot(Clock::time_point now) const;
+
+    void RecordBatch(BatchStats const& batch, QueueSnapshot const& snapshot, std::chrono::microseconds budget,
+                     std::chrono::microseconds budgetUsed);
+
+    void UpdateReportWindow(Clock::time_point now, QueueSnapshot const& snapshot, std::chrono::microseconds budget,
+                            std::chrono::microseconds budgetUsed);
+
+    void LogBacklog(QueueSnapshot const& snapshot, double windowSeconds) const;
 
     /**
      * @brief Check if queue is approaching capacity
      *
      * Logs warning if queue is getting full.
      */
-    void CheckQueueHealth();
+    void CheckQueueHealth(QueueSizes const& sizes) const;
 
     // Caller must hold m_queueMutex
     QueueSizes GetQueueSizesLocked() const;
-    void UpdateQueueSizeStatsLocked();
 
     // Thread-safe queues, both guarded by m_queueMutex
     mutable std::mutex m_queueMutex;
-    std::queue<std::unique_ptr<PlayerbotOperation>> m_mustHappenQueue;
-    std::queue<std::unique_ptr<PlayerbotOperation>> m_operationQueue;  // best-effort, capped
+    OperationQueue m_mustHappenQueue;
+    OperationQueue m_operationQueue;  // best-effort, capped
+    uint64 m_queuedCount = 0;
+    uint64 m_droppedCount = 0;
+    uint32 m_peakQueueSize = 0;
 
     // Configuration
-    bool m_enabled;
-    uint32 m_maxQueueSize;           // Maximum operations in the best-effort queue
-    uint32 m_batchSize;              // Operations to process per Update()
-    uint32 m_queueWarningThreshold;  // Warn when queue reaches this percentage
+    bool m_enabled = true;
+    uint32 m_maxQueueSize = 10000;         // Maximum operations in the best-effort queue
+    uint32 m_queueWarningThreshold = 80;  // Warn when queue reaches this percentage
+    ClockFunction m_now = &SteadyNow;
 
     // Statistics
     mutable std::mutex m_statsMutex;
     Statistics m_stats;
 
-    // Timing
-    uint32 m_timeSinceLastUpdate;
-    uint32 m_updateInterval;  // Minimum ms between updates
+    // World thread only
+    uint32 m_budgetMultiplier = 1;
+    Clock::time_point m_lastOldestWarning;
+    ReportWindow m_window;
 };
 
 // Builds with map-thread checks assert that state kept for the world thread only is not touched by a map thread

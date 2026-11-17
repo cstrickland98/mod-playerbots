@@ -549,8 +549,7 @@ public:
         GatherNodeMgr::instance().Load();
 
         // The per-minute map threading report shows how many operations wait for the world thread
-        Acore::MapThreading::RegisterQueueDepthProvider("playerbots",
-            []() -> std::size_t { return PlayerbotWorldThreadProcessor::instance().GetQueueSize(); });
+        PlayerbotWorldThreadProcessor::instance().RegisterReportCounters();
 
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
