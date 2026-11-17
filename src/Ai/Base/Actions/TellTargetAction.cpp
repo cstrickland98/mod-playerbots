@@ -43,17 +43,13 @@ bool TellAttackersAction::Execute(Event /*event*/)
 
     botAI->TellMaster("--- Threat ---");
 
-    auto const& threatenedByMe = bot->GetThreatMgr().GetThreatenedByMeList();
-    if (threatenedByMe.empty())
-        return true;
-
-    for (auto const& [guid, ref] : threatenedByMe)
+    for (ThreatManager::ThreatenedByMeEntry const& entry : bot->GetThreatMgr().GetThreatenedByMe())
     {
-        Unit* unit = ref->GetOwner();
+        Unit* unit = entry.owner;
         if (!unit)
             continue;
 
-        float threat = ref->GetThreat();
+        float threat = entry.threat;
 
         std::ostringstream out;
         out << unit->GetName() << " (" << threat << ")";

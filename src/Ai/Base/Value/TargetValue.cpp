@@ -208,9 +208,9 @@ Unit* FindTargetValue::Calculate()
     {
         return nullptr;
     }
-    for (auto const& [guid, ref] : bot->GetThreatMgr().GetThreatenedByMeList())
+    for (ThreatManager::ThreatenedByMeEntry const& entry : bot->GetThreatMgr().GetThreatenedByMe())
     {
-        Unit* unit = ref->GetOwner();
+        Unit* unit = entry.owner;
         if (!unit)
             continue;
 

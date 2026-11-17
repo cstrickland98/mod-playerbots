@@ -35,9 +35,9 @@ Unit* FindThreatTarget(Player* bot, std::string_view name)
     if (name.empty() || !bot->GetGroup())
         return nullptr;
 
-    for (auto const& [guid, ref] : bot->GetThreatMgr().GetThreatenedByMeList())
+    for (ThreatManager::ThreatenedByMeEntry const& entry : bot->GetThreatMgr().GetThreatenedByMe())
     {
-        Unit* unit = ref->GetOwner();
+        Unit* unit = entry.owner;
         if (unit && EqualsIgnoringAsciiCase(unit->GetName(), name))
             return unit->IsInWorld() ? unit : nullptr;
     }

@@ -99,9 +99,9 @@ void AttackersValue::AddAttackersOf(Player* player, std::unordered_set<Unit*>& t
     if (!player || !player->IsInWorld() || player->IsBeingTeleported())
         return;
 
-    for (auto const& [guid, ref] : player->GetThreatMgr().GetThreatenedByMeList())
+    for (ThreatManager::ThreatenedByMeEntry const& entry : player->GetThreatMgr().GetThreatenedByMe())
     {
-        Unit* attacker = ref->GetOwner();
+        Unit* attacker = entry.owner;
         if (!attacker)
             continue;
 
