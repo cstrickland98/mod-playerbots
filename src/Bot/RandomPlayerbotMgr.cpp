@@ -1650,6 +1650,11 @@ bool RandomPlayerbotMgr::ProcessBot(uint32 bot)
     uint32 isValid = GetEventValue(bot, "add");
     if (!isValid)
     {
+        // A bot dropped while its login is in flight would still finish logging in, outside currentBots: it would
+        // count as a real player and never be updated or logged out. Log it out once it is in the world.
+        if (!player && botLoading.contains(botGUID))
+            return false;
+
         if (!player || !player->GetGroup())
         {
             if (player)
