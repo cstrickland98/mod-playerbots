@@ -653,18 +653,15 @@ private:
     bool m_cancel;
 };
 
-// Add player bot operation (for logging in bots from map threads)
+// Logs in an offline arena team member for its captain (map threads queue it)
 class AddPlayerBotOperation : public PlayerbotOperation
 {
 public:
-    AddPlayerBotOperation(ObjectGuid botGuid, uint32 masterAccountId)
-        : m_botGuid(botGuid), m_masterAccountId(masterAccountId)
-    {
-    }
+    explicit AddPlayerBotOperation(ObjectGuid botGuid) : m_botGuid(botGuid) {}
 
     bool Execute() override
     {
-        sRandomPlayerbotMgr.AddPlayerBot(m_botGuid, m_masterAccountId);
+        sRandomPlayerbotMgr.LoginArenaTeamMember(m_botGuid);
         return true;
     }
 
@@ -683,7 +680,6 @@ public:
 
 private:
     ObjectGuid m_botGuid;
-    uint32 m_masterAccountId;
 };
 
 class OnBotLoginOperation : public PlayerbotOperation

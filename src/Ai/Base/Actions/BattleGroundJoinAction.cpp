@@ -94,7 +94,7 @@ bool BGJoinAction::gatherArenaTeam(ArenaType type, BattlegroundTypeId bgTypeId)
         {
             // the bot login table is shared by every map thread: logins start on the world thread
             PlayerbotWorldThreadProcessor::instance().QueueOperation(
-                std::make_unique<AddPlayerBotOperation>(itr->Guid, 0));
+                std::make_unique<AddPlayerBotOperation>(itr->Guid));
             continue;
         }
 

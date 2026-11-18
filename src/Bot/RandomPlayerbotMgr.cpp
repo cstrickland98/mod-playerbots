@@ -3192,6 +3192,21 @@ void RandomPlayerbotMgr::OnPlayerLoginError(uint32 bot)
     currentBots.erase(bot);
 }
 
+// An arena captain logs in its offline teammates. Outside currentBots a teammate would count as a real player and
+// never be revived, teleported or logged out, so one on a random bot account joins the random bots.
+void RandomPlayerbotMgr::LoginArenaTeamMember(ObjectGuid guid)
+{
+    uint32 bot = guid.GetCounter();
+    if (!currentBots.contains(bot) &&
+        sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(guid)))
+    {
+        SetEventValue(bot, "add", 1, YEAR);
+        currentBots.insert(bot);
+    }
+
+    AddPlayerBot(guid, 0);
+}
+
 Player* RandomPlayerbotMgr::GetRandomPlayer()
 {
     if (players.empty())
