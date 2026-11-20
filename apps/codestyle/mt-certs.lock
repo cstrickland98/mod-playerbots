@@ -1,0 +1,39 @@
+# Fingerprints of the map-threading allowlist certificates (mt-check.py MT061).
+# KEY<TAB>hash<TAB>commit read<TAB>date<TAB>anchor files (* = searched each run)
+# The hash covers the code the row depends on, with comments and whitespace removed. Update a row with
+#   python apps/codestyle/mt-check.py --certs --recertify KEY
+# after reading the change (--certs --show KEY), or mark the C++ row UNCERTIFIED.
+Script:AnetheronInfernoSpellListenerScript:ALLSPELLHOOK_ON_PREPARE	a50ddef0c00e2a1c	0eb926911	2026-11-20	src/Ai/Raid/Hyjal/Util/HyjalScripts.cpp
+Script:ArchimondeAirBurstSpellListenerScript:ALLSPELLHOOK_ON_PREPARE	124a6013d4f34319	0eb926911	2026-11-20	src/Ai/Raid/Hyjal/Util/HyjalScripts.cpp
+Script:ArchimondeDoomfireTrailCreatureScript:ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE	ab194619b704fbb7	0eb926911	2026-11-20	src/Ai/Raid/Hyjal/Util/HyjalScripts.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_CREATURE_KILL	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_GIVE_EXP	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_LOOT_ITEM	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_PLAYER_COMPLETE_QUEST	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_PLAYER_JUST_DIED	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_PVP_KILL	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityPlayerScript:PLAYERHOOK_ON_SPELL_CAST	313970903e4a2dcf	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivitySpellScript:ALLSPELLHOOK_ON_PREPARE	16b3671d36230b6d	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityUnitScript:UNITHOOK_ON_DAMAGE	1f821a1e557fe1fc	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:BotActivityUnitScript:UNITHOOK_ON_HEAL	1f821a1e557fe1fc	f045501d	2026-11-11	src/Bot/Debug/BotActivityCounters.cpp
+Script:IccBossStateResetScript:ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE	d9c902723489119c	b0bbf53d	2026-11-09	src/Ai/Raid/ICC/ICCScripts.cpp
+Script:IccLichKingListenerScript:ALLSPELLHOOK_ON_PREPARE	4c91ce9ddc578301	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
+Script:IccPutricideListenerScript:ALLSPELLHOOK_ON_CAST	e2ad1a13b7f5fde2	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
+Script:IccRotfaceListenerScript:ALLSPELLHOOK_ON_CAST	ed5753bc1a4f4526	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
+Script:LadyVashjToxicSporesSpellListenerScript:ALLSPELLHOOK_ON_CAST	ea91802cd112ed28	0eb926911	2026-11-20	src/Ai/Raid/SSC/Util/SSCScripts.cpp
+Script:LeotherasWhirlwindSpellListenerScript:ALLSPELLHOOK_ON_CAST	668b9713a9f0c6f3	0eb926911	2026-11-20	src/Ai/Raid/SSC/Util/SSCScripts.cpp
+Script:MagtheridonDebrisDynamicObjectScript:ALL_SCRIPT_HOOKS	e38ad9f90da62806	0eb926911	2026-11-20	src/Ai/Raid/Mag/Util/MagScripts.cpp
+Script:MagtheridonSpellListenerScript:ALLSPELLHOOK_ON_CAST	2e7f725eb1d46b70	0eb926911	2026-11-20	src/Ai/Raid/Mag/Util/MagScripts.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_CAN_UPDATE_OWN_VISIBILITY_ON_RELOCATION	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_AFTER_UPDATE	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_BEFORE_ACHI_COMPLETE	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_BEFORE_CRITERIA_PROGRESS	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_BEFORE_PETITION_SIGN	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_BEFORE_TELEPORT	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_CREATURE_KILL_CREDIT	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_GIVE_EXP	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
+Script:PlayerbotsServerScript:SERVERHOOK_ON_PACKET_SENT	1a3b5a3c957750a8	b0bbf53d	2026-11-09	src/Script/Playerbots.cpp
+Script:RandomBotLevelPlayerScript:PLAYERHOOK_ON_LEVEL_CHANGED	75d0091d31fa8bad	b0bbf53d	2026-11-09	src/Bot/RandomBotLevelMgr.cpp
+Script:RsHalionRootScript:ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE	862beb7d4bb82297	b0bbf53d	2026-11-09	src/Ai/Raid/RS/RSScripts.cpp
+Script:VoidReaverArcaneOrbSpellListenerScript:ALLSPELLHOOK_ON_CAST	ebe57bb88f36b34b	0eb926911	2026-11-20	src/Ai/Raid/TK/Util/TKScripts.cpp
