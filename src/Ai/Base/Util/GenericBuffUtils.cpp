@@ -296,28 +296,7 @@ namespace ai::spell
 {
     bool HasSpellOrCategoryCooldown(Player* bot, uint32 spellId)
     {
-        if (bot->HasSpellCooldown(spellId))
-            return true;
-
-        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
-        if (!spellInfo)
-            return false;
-
-        uint32 category = spellInfo->GetCategory();
-        if (!category)
-            return false;
-
-        // an active cooldown of the same category (one whose end lies ahead, as GetSpellCooldownDelay counts)
-        return bot->WithSpellCooldowns([category](SpellCooldowns const& cooldowns)
-        {
-            uint32 const now = getMSTime();
-            for (auto const& entry : cooldowns)
-            {
-                if (entry.second.category == category && entry.second.end > now)
-                    return true;
-            }
-
-            return false;
-        });
+        // SpellHistory::HasCooldown already checks the spell's own and its category cooldown.
+        return bot->GetSpellHistory()->HasCooldown(spellId);
     }
 }
