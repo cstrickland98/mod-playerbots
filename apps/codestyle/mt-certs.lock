@@ -20,6 +20,8 @@ Script:IccBossStateResetScript:ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE	d9c9027234
 Script:IccLichKingListenerScript:ALLSPELLHOOK_ON_PREPARE	4c91ce9ddc578301	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
 Script:IccPutricideListenerScript:ALLSPELLHOOK_ON_CAST	e2ad1a13b7f5fde2	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
 Script:IccRotfaceListenerScript:ALLSPELLHOOK_ON_CAST	ed5753bc1a4f4526	0eb926911	2026-11-20	src/Ai/Raid/ICC/ICCScripts.cpp
+Script:IllidanStormrageDemonTransformSpellListenerScript:ALLSPELLHOOK_ON_CAST	2ce92a23e3354a85	2e4d68a44	2026-12-07	src/Ai/Raid/BT/BTScripts.cpp
+Script:IllidariCouncilCircleOfHealingSpellListenerScript:ALLSPELLHOOK_ON_PREPARE	a8a0cfaa4ebdbf7b	2e4d68a44	2026-12-07	src/Ai/Raid/BT/BTScripts.cpp
 Script:LadyVashjToxicSporesSpellListenerScript:ALLSPELLHOOK_ON_CAST	ea91802cd112ed28	0eb926911	2026-11-20	src/Ai/Raid/SSC/Util/SSCScripts.cpp
 Script:LeotherasWhirlwindSpellListenerScript:ALLSPELLHOOK_ON_CAST	668b9713a9f0c6f3	0eb926911	2026-11-20	src/Ai/Raid/SSC/Util/SSCScripts.cpp
 Script:MagtheridonDebrisDynamicObjectScript:ALL_SCRIPT_HOOKS	e38ad9f90da62806	0eb926911	2026-11-20	src/Ai/Raid/Mag/Util/MagScripts.cpp
@@ -35,5 +37,8 @@ Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_CREATURE_KILL_CREDIT	87a5dd535115363
 Script:PlayerbotsPlayerScript:PLAYERHOOK_ON_GIVE_EXP	87a5dd535115363e	0eb926911	2026-11-20	src/Script/Playerbots.cpp
 Script:PlayerbotsServerScript:SERVERHOOK_ON_PACKET_SENT	1a3b5a3c957750a8	b0bbf53d	2026-11-09	src/Script/Playerbots.cpp
 Script:RandomBotLevelPlayerScript:PLAYERHOOK_ON_LEVEL_CHANGED	75d0091d31fa8bad	b0bbf53d	2026-11-09	src/Bot/RandomBotLevelMgr.cpp
+Script:ReliquaryOfSoulsRuneShieldSpellListenerScript:ALLSPELLHOOK_ON_CAST	b376d413082523d0	2e4d68a44	2026-12-07	src/Ai/Raid/BT/BTScripts.cpp
 Script:RsHalionRootScript:ALLCREATUREHOOK_ON_ALL_CREATURE_UPDATE	862beb7d4bb82297	b0bbf53d	2026-11-09	src/Ai/Raid/RS/RSScripts.cpp
+Script:SupremusVolcanicEruptionSpellListenerScript:ALLSPELLHOOK_ON_CAST	b55c4e9c13ef39f1	2e4d68a44	2026-12-07	src/Ai/Raid/BT/BTScripts.cpp
+Script:TwinTeleportBotScript:ALLSPELLHOOK_ON_PREPARE	f3613686cbaf716d	2e4d68a44	2026-12-07	src/Ai/Raid/Aq40/Util/Aq40Scripts.cpp
 Script:VoidReaverArcaneOrbSpellListenerScript:ALLSPELLHOOK_ON_CAST	ebe57bb88f36b34b	0eb926911	2026-11-20	src/Ai/Raid/TK/Util/TKScripts.cpp
