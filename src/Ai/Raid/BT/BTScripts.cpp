@@ -18,12 +18,16 @@ class SupremusVolcanicEruptionSpellListenerScript : public AllSpellScript
 {
 public:
     SupremusVolcanicEruptionSpellListenerScript()
-        : AllSpellScript("SupremusVolcanicEruptionSpellListenerScript") {}
+        : AllSpellScript("SupremusVolcanicEruptionSpellListenerScript", { ALLSPELLHOOK_ON_CAST }) {}
 
     void OnSpellCast(
         Spell* spell, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
     {
         if (!caster || spellInfo->Id != Id(BtSpells::SPELL_VOLCANIC_ERUPTION))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         Unit* target = spell->m_targets.GetUnitTarget();
@@ -61,12 +65,16 @@ class ReliquaryOfSoulsRuneShieldSpellListenerScript : public AllSpellScript
 {
 public:
     ReliquaryOfSoulsRuneShieldSpellListenerScript()
-        : AllSpellScript("ReliquaryOfSoulsRuneShieldSpellListenerScript") {}
+        : AllSpellScript("ReliquaryOfSoulsRuneShieldSpellListenerScript", { ALLSPELLHOOK_ON_CAST }) {}
 
     void OnSpellCast(
         Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
     {
         if (!caster || spellInfo->Id != Id(BtSpells::SPELL_RUNE_SHIELD))
+            return;
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
             return;
 
         uint32 const spellsteal = Id(BtSpells::SPELL_SPELLSTEAL);
@@ -108,7 +116,7 @@ class IllidariCouncilCircleOfHealingSpellListenerScript : public AllSpellScript
 {
 public:
     IllidariCouncilCircleOfHealingSpellListenerScript()
-        : AllSpellScript("IllidariCouncilCircleOfHealingSpellListenerScript") {}
+        : AllSpellScript("IllidariCouncilCircleOfHealingSpellListenerScript", { ALLSPELLHOOK_ON_PREPARE }) {}
 
     void OnSpellPrepare(Spell* spell, Unit* caster, SpellInfo const* spellInfo) override
     {
@@ -117,6 +125,10 @@ public:
         {
             return;
         }
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
 
         if (!ShouldRangedInterruptCircleOfHealing(
                 caster,
@@ -195,7 +207,7 @@ class IllidanStormrageDemonTransformSpellListenerScript : public AllSpellScript
 {
 public:
     IllidanStormrageDemonTransformSpellListenerScript()
-        : AllSpellScript("IllidanStormrageDemonTransformSpellListenerScript") {}
+        : AllSpellScript("IllidanStormrageDemonTransformSpellListenerScript", { ALLSPELLHOOK_ON_CAST }) {}
 
     void OnSpellCast(
         Spell* /*spell*/, Unit* caster, SpellInfo const* spellInfo, bool /*skipCheck*/) override
@@ -205,6 +217,10 @@ public:
         {
             return;
         }
+
+        // Raid encounter state: only instance maps act on it, and they never update in colour passes
+        if (!caster->GetMap()->Instanceable())
+            return;
 
         // Only where the tracker already keeps state, so a raid without bots leaves none.
         if (FindBtState(caster->GetInstanceId()))
