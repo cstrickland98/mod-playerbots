@@ -186,21 +186,24 @@ Unit* PartyMemberToProtect::Calculate()
     constexpr float protectHealthPct = 30.0f;
     MinValueCalculator calc(protectHealthPct);
 
-    for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
     {
-        Player* player = gref->GetSource();
-        if (!player || player == bot)
-            continue;
-        if (player->IsGameMaster() || !player->IsAlive())
-            continue;
-        if (player->HasAura(BG_WS_SPELL_WARSONG_FLAG) || player->HasAura(BG_WS_SPELL_SILVERWING_FLAG) ||
-            player->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL))
-            continue;
+        std::lock_guard<Group::LockType> groupGuard(group->GetLock());
+        for (GroupReference* gref = group->GetFirstMember(); gref; gref = gref->next())
+        {
+            Player* player = gref->GetSource();
+            if (!player || player == bot)
+                continue;
+            if (player->IsGameMaster() || !player->IsAlive() || !PlayerbotAI::CanReadContainers(player))
+                continue;
+            if (player->HasAura(BG_WS_SPELL_WARSONG_FLAG) || player->HasAura(BG_WS_SPELL_SILVERWING_FLAG) ||
+                player->HasAura(BG_EY_NETHERSTORM_FLAG_SPELL))
+                continue;
 
-        float health = player->GetHealthPct();
-        if (health < calc.minValue && player->IsInMap(bot) && !player->getAttackers().empty() &&
-            !PlayerbotAI::IsTank(player) && Check(player))
-            calc.probe(health, player);
+            float health = player->GetHealthPct();
+            if (health < calc.minValue && player->IsInMap(bot) && player->HasAttackers() &&
+                !PlayerbotAI::IsTank(player) && Check(player))
+                calc.probe(health, player);
+        }
     }
 
     return static_cast<Unit*>(calc.param);
