@@ -331,7 +331,7 @@ public:
     CastHandOfProtectionOnPartyAction(PlayerbotAI* botAI)
         : CastProtectSpellAction(botAI, "hand of protection"), PartyMemberActionNameSupport("hand of protection") {}
 
-    std::string const getName() override { return PartyMemberActionNameSupport::getName(); }
+    std::string const& getName() const override { return PartyMemberActionNameSupport::getName(); }
 };
 
 class CastDivinePleaAction : public CastBuffSpellAction
