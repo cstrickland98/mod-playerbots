@@ -119,7 +119,7 @@ public:
         return true;
     }
 
-    // .playerbots brain add <character> <role> [record]: logs the character in as a brain bot (rewrite.P5-MODULE.md 9.2)
+    // .playerbots brain add <character> <role> [record]: logs the character in as a brain bot (P5-MODULE 9.2)
     static bool HandleBrainAddCommand(ChatHandler* handler, PlayerIdentifier target, std::string role,
                                       Optional<std::string> recordArg)
     {
