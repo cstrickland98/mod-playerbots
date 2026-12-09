@@ -511,12 +511,6 @@ bool BrainMgr::IsViewDueLocked(BrainBot const& slot, uint32 nowMs) const
            (slot.eventPending && uint64(nowMs) >= uint64(slot.lastViewMs) + _settings.MinIntervalMs);
 }
 
-bool BrainMgr::IsViewDue(BrainBot& slot)
-{
-    std::lock_guard<std::mutex> lock(slot.mutex);
-    return IsViewDueLocked(slot, getMSTimeDiff(slot.attachMs, getMSTime()));
-}
-
 void BrainMgr::OnBotUpdate(BrainBot& slot, Player* bot)
 {
     uint32 seq = 0;

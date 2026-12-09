@@ -339,6 +339,23 @@ void PlayerbotAI::DetachBrain()
     _brain.store(nullptr, std::memory_order_relaxed);
 }
 
+void PlayerbotAI::UpdateBrainView()
+{
+    // UpdateAI's early returns: a near-teleporting or leaving bot is still in the map's player list
+    if (!IsBrainBot() || !bot || !bot->GetSession() || !bot->IsInWorld() || bot->IsBeingTeleported() ||
+        bot->HasPendingMapExit() || bot->GetSession()->IsLoggingOut() || bot->IsDuringRemoveFromWorld())
+        return;
+
+    // The view's per-viewer rules ask conditions and scripts that can read beyond the bot (BrainViewBuilder.cpp), so
+    // it is built in the serial lane; the map's serial step is one, so the lane runs it now. OnBotUpdate checks due.
+    RunInSerialLane(
+        [](Player* laneBot, PlayerbotAI* laneAI)
+        {
+            if (BrainBot* laneBrain = laneAI->_brain.load(std::memory_order_relaxed))
+                BrainMgr::Instance().OnBotUpdate(*laneBrain, laneBot);
+        });
+}
+
 void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 {
     // Handle the AI check delay
@@ -378,23 +395,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     if (!bot->Unit::IsFalling())
         bot->SetFallInformation(0, bot->GetPositionZ());
 
-    // Brain mode: the adapter's view step stands in for the engine and the cheats (N5)
-    if (BrainBot* brain = _brain.load(std::memory_order_relaxed))
-    {
-        // The view's per-viewer rules ask conditions and scripts that can read beyond the bot (BrainViewBuilder.cpp),
-        // so it is built in the serial lane: now in the serial prologue (a recorded bot), else at the pass end
-        if (BrainMgr::Instance().IsViewDue(*brain))
-        {
-            RunInSerialLane(
-                [](Player* laneBot, PlayerbotAI* laneAI)
-                {
-                    if (BrainBot* laneBrain = laneAI->_brain.load(std::memory_order_relaxed))
-                        BrainMgr::Instance().OnBotUpdate(*laneBrain, laneBot);
-                });
-        }
-
+    // Brain mode: no engine and no cheats (N5). The view is built after the map's values flush (UpdateBrainView), not
+    // here: a world tick that is not the map's full update sends no values, so the view would be ahead of the client.
+    if (IsBrainBot())
         return;
-    }
 
     // Handle cheat options (set bot health and power if cheats are enabled)
     if (bot->IsAlive() &&

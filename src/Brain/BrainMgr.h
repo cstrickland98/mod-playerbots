@@ -44,9 +44,9 @@ struct BrainSettings
 // The in-process brain adapter's module half (rewrite.P5-MODULE.md M4): the slot table and its state machine, the
 // packet tap, the view step, the apply queue, the world-thread drain with lockstep, and link loss.
 //
-// Threads (section 3): the tap runs on any thread that sends a brain session a packet, OnBotUpdate on the map
-// thread updating the bot, the link callbacks on the link thread, everything else on the world thread with no map
-// updating. Locks: one mutex per slot and _applyMutex, all leaves, never two held at once.
+// Threads (section 3): the tap runs on any thread that sends a brain session a packet, OnBotUpdate on the thread of
+// the bot's map in its serial step, the link callbacks on the link thread, everything else on the world thread with
+// no map updating. Locks: one mutex per slot and _applyMutex, all leaves, never two held at once.
 class BrainMgr : private BrainLinkHost
 {
 public:
@@ -112,9 +112,8 @@ public:
     // Any thread, from OnPacketSent: forwards the packet of a brain session to the link
     void Tap(WorldSession* session, WorldPacket const& packet);
 
-    // Map thread updating the bot, from PlayerbotAI::UpdateAI: whether a view is due, so the view step is queued
-    bool IsViewDue(BrainBot& slot);
-    // The bot's serial lane (PlayerbotAI::RunInSerialLane): builds and queues a view when one is still due
+    // The bot's map's serial step after its values flush, in the bot's serial lane (PlayerbotAI::UpdateBrainView):
+    // builds and queues a view when one is due
     void OnBotUpdate(BrainBot& slot, Player* bot);
 
     // World thread, PlayerbotsWorldScript::OnUpdate: doomed bots' exits, the lockstep wait, the Apply entries

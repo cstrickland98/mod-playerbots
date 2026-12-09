@@ -21,6 +21,7 @@
 #include "GatherNodeMgr.h"
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
+#include "Map.h"
 #include "MapThreading.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
@@ -611,6 +612,33 @@ public:
     }
 };
 
+// The brain view step: the core calls OnMapUpdate only on a map's full update, right after it sent the values updates,
+// in the map's serial step (no colour pass running), so a view shows nothing its bot's client was not sent
+class PlayerbotsMapScript : public AllMapScript
+{
+public:
+    PlayerbotsMapScript() : AllMapScript("PlayerbotsMapScript", {ALLMAPHOOK_ON_MAP_UPDATE}) {}
+
+    void OnMapUpdate(Map* map, uint32 /*diff*/) override
+    {
+        if (!BrainMgr::AnySlots())
+            return;
+
+        // Only this map's thread and the world thread, between map updates, change the list
+        for (auto const& ref : map->GetPlayers())
+        {
+            Player* player = ref.GetSource();
+            if (!player)
+                continue;
+
+            // mt-check: allow MT070 serial step: no grid task of this map runs, and the bot is on this map
+            PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+            if (botAI && botAI->IsBrainBot())
+                botAI->UpdateBrainView();
+        }
+    }
+};
+
 class PlayerBotsBGScript : public BGScript
 {
 public:
@@ -685,6 +713,7 @@ void AddPlayerbotsScripts()
     new PlayerbotsSessionScript();
     new PlayerbotsGlobalScript();
     new PlayerbotsWorldScript();
+    new PlayerbotsMapScript();
     new PlayerBotsBGScript();
     AddPlayerbotsSecureLoginScripts();
     AddPlayerbotsSelfBotAfkScripts();

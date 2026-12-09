@@ -529,6 +529,9 @@ public:
     void AttachBrain(BrainBot* slot);
     void DetachBrain();
     bool IsBrainBot() const { return _brain.load(std::memory_order_relaxed) != nullptr; }
+    // The map's thread, in its serial step after the values flush of a full update (PlayerbotsMapScript): builds and
+    // queues the brain view when one is due
+    void UpdateBrainView();
 
     void ChangeEngine(BotState type);
     void ChangeEngineOnCombat();

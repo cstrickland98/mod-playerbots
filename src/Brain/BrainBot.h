@@ -89,7 +89,7 @@ struct BrainBot
     // World thread only
     ACORE_WORLD_THREAD_ONLY PlayerbotAI* ai = nullptr;
 
-    // The bot's own update only: the encoded view sections
+    // The bot's view step only (OnBotUpdate, in its map's serial step): the encoded view sections
     std::vector<uint8> viewBuf;
 
     // Counters for .playerbots brain status and the release log line

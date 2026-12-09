@@ -22,16 +22,16 @@ namespace
     // The module's scripts whose hooks can fire inside a colour pass (a grid task of a continent updated by several
     // threads). The core refuses more than one thread per map while a loaded script enables such a hook without a
     // certified row here or in the core's table (MapThreadingAllowlist.cpp). Hooks that fire only on the world
-    // thread or in serial steps (login, logout, map destroy, packet receive, session update, LFG proposals) need no
-    // row.
+    // thread or in serial steps (login, logout, map update and destroy, packet receive, session update, LFG
+    // proposals) need no row.
     constexpr ScriptAllowEntry PlayerbotsScriptEntries[] =
     {
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_AFTER_UPDATE, AllowScope::AnyDistance,
             "runs the bot's AI and its master's bot manager in the player's grid task; other bots are changed through "
                 "PostToBot or their deferred input, world state through the world-thread processor",
-            "review:PlayerbotAI::UpdateAI (a brain bot's update only reads its own slot under the slot mutex and runs "
-                "BrainMgr::OnBotUpdate in its serial lane) and PlayerbotMgr::UpdateAI; mt-check MT070 guards other "
-                "bots' AI use",
+            "review:PlayerbotAI::UpdateAI (a brain bot's update returns after its deferred input and bot view; its "
+                "brain view is built in the map's serial step) and PlayerbotMgr::UpdateAI; mt-check MT070 guards "
+                "other bots' AI use",
             "b0bbf53d" },
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_CREATURE_KILL_CREDIT, AllowScope::Self,
             "copies the group's member GUIDs under the group lock and queues the guild kill-task check for the world "
