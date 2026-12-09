@@ -1269,13 +1269,17 @@ void PlayerbotAI::HandleTeleportAck()
     if (IsBrainBot())
     {
         if (bot->IsBeingTeleportedFar())
+        {
+            // mt-check: allow MT050 world-thread ack from UpdateSessions: no map is updating
             bot->GetSession()->HandleMoveWorldportAck();
+        }
         else if (bot->IsBeingTeleportedNear() && bot->IsInWorld() && bot->m_mover && bot->m_mover->ToPlayer())
         {
             WorldPacket ack(MSG_MOVE_TELEPORT_ACK, 20);
             ack << bot->m_mover->GetPackGUID();
             ack << uint32(0);  // flags
             ack << uint32(0);  // time
+            // mt-check: allow MT050 world-thread ack from UpdateSessions: no map is updating
             bot->GetSession()->HandleMoveTeleportAck(ack);
         }
 
