@@ -669,13 +669,15 @@ void BrainMgr::DoomLostAndBroken()
 
 void BrainMgr::WaitLockstep()
 {
-    // Views built in this tick, collected one slot mutex at a time; the wait then holds only _applyMutex
+    // Views built in this tick, collected one slot mutex at a time; the wait then holds only _applyMutex. A slot
+    // whose Apply is accepted is waited for too: OnApply marks it before it pushes the Apply, so the Apply may not be
+    // in the queue yet, and the wait finds it there either way.
     uint32 const tick = _tick.load(std::memory_order_relaxed);
     _lockstepWait.clear();
     for (BrainBot& slot : UsedSlots())
     {
         std::lock_guard<std::mutex> lock(slot.mutex);
-        if (slot.State() == BrainSlotState::Attached && slot.outstanding && !slot.applyQueued && slot.viewTick == tick)
+        if (slot.State() == BrainSlotState::Attached && slot.outstanding && slot.viewTick == tick)
             _lockstepWait.emplace_back(slot.Guid(), slot.outstandingSeq);
     }
 
