@@ -433,6 +433,7 @@ bool DecodeApply(Apply& out, std::string& error)
                 break;
             }
             case EntryType::MoveTo:
+            case EntryType::MovePath:
                 entry.x = reader.F32();
                 entry.y = reader.F32();
                 entry.z = reader.F32();

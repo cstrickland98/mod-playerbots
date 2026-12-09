@@ -137,9 +137,11 @@ bool CanAct(Player* bot, WorldSession* session)
     return bot && session && bot->IsInWorld() && !bot->IsBeingTeleported() && !session->IsLoggingOut();
 }
 
-// MoveTo mode 0: one straight spline to the commanded point. Not MovePoint: PointMovementGenerator paths on the
-// navmesh even with generatePath false. A root stops the walk through the brain bot's SMSG_FORCE_MOVE_ROOT duty.
-void MoveStraight(Player* bot, float x, float y, float z)
+// MoveTo: one spline to the commanded point. Mode 0 (generatePath false) goes straight; mode 1 follows the core's
+// own path (PathGenerator on the mmaps, no forced destination, the call PointMovementGenerator makes). Not
+// MovePoint: PointMovementGenerator paths on the navmesh even with generatePath false. A root stops the walk
+// through the brain bot's SMSG_FORCE_MOVE_ROOT duty.
+void Walk(Player* bot, float x, float y, float z, bool generatePath)
 {
     MotionMaster* motionMaster = bot->GetMotionMaster();
     if (bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) || bot->HasUnitState(UNIT_STATE_NOT_MOVE) ||
@@ -150,7 +152,7 @@ void MoveStraight(Player* bot, float x, float y, float z)
     motionMaster->Clear(false);
 
     Movement::MoveSplineInit init(bot);
-    init.MoveTo(x, y, z, false);
+    init.MoveTo(x, y, z, generatePath, false);
     init.Launch();
 }
 }  // namespace
@@ -839,7 +841,10 @@ void BrainMgr::ApplyOne(BrainWire::Apply const& apply)
                         break;
                     }
                     case BrainWire::EntryType::MoveTo:
-                        MoveStraight(bot, entry.x, entry.y, entry.z);
+                        Walk(bot, entry.x, entry.y, entry.z, false);
+                        break;
+                    case BrainWire::EntryType::MovePath:
+                        Walk(bot, entry.x, entry.y, entry.z, true);
                         break;
                     case BrainWire::EntryType::Stop:
                         bot->GetMotionMaster()->Clear();

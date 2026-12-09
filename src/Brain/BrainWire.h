@@ -18,7 +18,7 @@
 namespace BrainWire
 {
 constexpr uint16 WIRE_MAJOR = 1;
-constexpr uint16 WIRE_MINOR = 0;
+constexpr uint16 WIRE_MINOR = 1;          // 1.1 adds the move path entry
 constexpr size_t FRAME_HEADER_SIZE = 13;  // kind u8, bot u64, length u32
 constexpr uint32 MAX_FRAME_BODY = 16u << 20;
 constexpr uint32 MAX_GO_FRAME_BODY = 1u << 20;  // what the module reads (rewrite.P5-MODULE.md 6.1)
@@ -68,7 +68,8 @@ enum class EntryType : uint8
     FaceObject = 4,
     FaceAngle = 5,
     Logout = 6,
-    Mark = 7
+    Mark = 7,
+    MovePath = 8  // wire 1.1: MoveTo mode 1, the body of MoveTo
 };
 
 enum class PacketDir : uint8
@@ -193,7 +194,7 @@ struct ApplyEntry
     uint16 opcode = 0;         // Packet
     uint32 payloadOffset = 0;  // Packet: into Apply::body
     uint16 payloadSize = 0;    // Packet
-    float x = 0.0f;            // MoveTo
+    float x = 0.0f;            // MoveTo, MovePath
     float y = 0.0f;
     float z = 0.0f;
     uint64 guid = 0;       // FaceObject

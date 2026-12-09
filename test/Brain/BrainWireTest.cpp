@@ -89,7 +89,10 @@ TEST(BrainWireTest, HelloModuleFixture)
 {
     std::vector<uint8> out;
     BrainWire::AppendHello(out, "mod-playerbots ac001f15");
-    EXPECT_EQ(out, Hex(HELLO_MODULE_HEX));
+    // The fixture is a 1.0 module's Hello; this module writes its own minor (u16, low byte first)
+    std::vector<uint8> expected = Hex(HELLO_MODULE_HEX);
+    expected[BrainWire::FRAME_HEADER_SIZE + sizeof(BrainWire::HELLO_MAGIC) + 2] = uint8(BrainWire::WIRE_MINOR);
+    EXPECT_EQ(out, expected);
 
     BrainWire::FrameHeader const header = BrainWire::ParseFrameHeader(out.data());
     EXPECT_EQ(header.kind, uint8(BrainWire::FrameKind::HelloModule));
@@ -102,7 +105,7 @@ TEST(BrainWireTest, HelloModuleFixture)
     EXPECT_EQ(BrainWire::DecodeHello(out.data() + BrainWire::FRAME_HEADER_SIZE, header.length, hello, error),
               BrainWire::HelloResult::Ok);
     EXPECT_EQ(hello.major, 1);
-    EXPECT_EQ(hello.minor, 0);
+    EXPECT_EQ(hello.minor, BrainWire::WIRE_MINOR);
     EXPECT_EQ(hello.peer, "mod-playerbots ac001f15");
 }
 
@@ -186,13 +189,17 @@ TEST(BrainWireTest, ApplyEveryEntryType)
     writer.U8(uint8(BrainWire::EntryType::Packet));
     writer.U16(0x142);  // CMSG_ATTACKSTOP, empty
     writer.U16(0);
-    std::vector<uint8> body = ApplyBody(6, entries);
+    writer.U8(uint8(BrainWire::EntryType::MovePath));
+    writer.F32(-8900.0f);
+    writer.F32(-120.0f);
+    writer.F32(81.0f);
+    std::vector<uint8> body = ApplyBody(7, entries);
     body.push_back(0x99);  // bytes after the last entry: ignored
 
     BrainWire::Apply apply;
     std::string error;
     ASSERT_TRUE(DecodeBody(body, apply, error)) << error;
-    ASSERT_EQ(apply.entries.size(), 6u);
+    ASSERT_EQ(apply.entries.size(), 7u);
     EXPECT_EQ(apply.wakeAtMs, BrainWire::NO_TIMER);
     EXPECT_TRUE(apply.wakeOpcodes.empty());
     EXPECT_EQ(apply.entries[0].type, BrainWire::EntryType::MoveTo);
@@ -208,6 +215,10 @@ TEST(BrainWireTest, ApplyEveryEntryType)
     EXPECT_EQ(apply.entries[5].type, BrainWire::EntryType::Packet);
     EXPECT_EQ(apply.entries[5].opcode, 0x142);
     EXPECT_EQ(apply.entries[5].payloadSize, 0);
+    EXPECT_EQ(apply.entries[6].type, BrainWire::EntryType::MovePath);
+    EXPECT_EQ(apply.entries[6].x, -8900.0f);
+    EXPECT_EQ(apply.entries[6].y, -120.0f);
+    EXPECT_EQ(apply.entries[6].z, 81.0f);
 }
 
 TEST(BrainWireTest, ApplyMalformed)
