@@ -12,6 +12,7 @@
 #include "PlayerbotAIBase.h"
 #include <vector>
 
+struct BrainBot;
 class ChatHandler;
 class PlayerbotAI;
 class PlayerbotLoginQueryHolder;
@@ -34,7 +35,8 @@ public:
     PlayerbotHolder();
     virtual ~PlayerbotHolder(){};
 
-    void AddPlayerBot(ObjectGuid guid, uint32 masterAccountId);
+    // brain: the slot of a brain bot (rewrite.P5-MODULE.md 9.2); its session is bound to it before the login is queued
+    void AddPlayerBot(ObjectGuid guid, uint32 masterAccountId, BrainBot* brain = nullptr);
     bool IsAccountLinked(uint32 accountId, uint32 masterAccountId);
     void HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder const& holder, WorldSession* botSession);
 
@@ -51,6 +53,8 @@ public:
     void HandleBotPackets(WorldSession* session);
     static void UpdatePendingLogins();  // world thread, once per tick
     static void ClearPendingLogins();   // shutdown, outside any callback
+    static void AbandonPendingLogin(ObjectGuid guid);  // world thread: the next UpdatePendingLogins tears it down
+    static bool IsLoginPending(ObjectGuid guid);       // world thread
 
     void LogoutAllBots();
     void OnBotLogin(Player* const bot);
@@ -69,7 +73,6 @@ protected:
     virtual void OnBotLoginInternal(Player* const bot) = 0;
 
     PlayerBotMap playerBots;
-    static void AbandonPendingLogin(ObjectGuid guid);
     static std::unordered_map<ObjectGuid, PendingBotLogin> botLoading;
 };
 

@@ -6,6 +6,9 @@
 
 #include "PlayerbotAI.h"
 #include "AiFactory.h"
+#include "BrainBot.h"
+#include "BrainInterest.h"
+#include "BrainMgr.h"
 #include "BudgetValues.h"
 #include "ChannelMgr.h"
 #include "CharacterPackets.h"
@@ -321,6 +324,21 @@ PlayerbotAI::~PlayerbotAI()
         PlayerbotsMgr::instance().RemovePlayerBotData(bot->GetGUID(), true);
 }
 
+void PlayerbotAI::AttachBrain(BrainBot* slot)
+{
+    slot->ai = this;
+    _brain.store(slot, std::memory_order_relaxed);
+
+    // The constructor gives the taxi cheat to a bot that has the cheat: a client does not fly for free (N5)
+    if (bot->isTaxiCheater())
+        bot->SetTaxiCheater(false);
+}
+
+void PlayerbotAI::DetachBrain()
+{
+    _brain.store(nullptr, std::memory_order_relaxed);
+}
+
 void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 {
     // Handle the AI check delay
@@ -359,6 +377,13 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     // against it) blocks LFG teleports. Unit::IsFalling() is the flag test, so real falls keep theirs.
     if (!bot->Unit::IsFalling())
         bot->SetFallInformation(0, bot->GetPositionZ());
+
+    // Brain mode: the adapter's view step stands in for the engine and the cheats (N5)
+    if (BrainBot* brain = _brain.load(std::memory_order_relaxed))
+    {
+        BrainMgr::Instance().OnBotUpdate(*brain, bot);
+        return;
+    }
 
     // Handle cheat options (set bot health and power if cheats are enabled)
     if (bot->IsAlive() &&
@@ -812,7 +837,7 @@ bool PlayerbotAI::PostToBot(ObjectGuid targetGuid, std::function<void(PlayerbotA
 bool PlayerbotAI::PostToBotNextUpdate(Player* target, std::function<void(PlayerbotAI*)> fn)
 {
     PlayerbotAI* targetAI = FindBotAI(target);
-    if (!targetAI)
+    if (!targetAI || targetAI->IsBrainBot())  // brain bot: N4
         return false;
 
     targetAI->QueuePost(std::move(fn));
@@ -1240,6 +1265,27 @@ void PlayerbotAI::HandleTeleportAck()
     if (IsSelfBot(bot))
         return;
 
+    // Brain mode: only the core's ack, as a client sends it; the engine resets below are not a client's (N7)
+    if (IsBrainBot())
+    {
+        if (bot->IsBeingTeleportedFar())
+        {
+            // mt-check: allow MT050 world-thread ack from UpdateSessions: no map is updating
+            bot->GetSession()->HandleMoveWorldportAck();
+        }
+        else if (bot->IsBeingTeleportedNear() && bot->IsInWorld() && bot->m_mover && bot->m_mover->ToPlayer())
+        {
+            WorldPacket ack(MSG_MOVE_TELEPORT_ACK, 20);
+            ack << bot->m_mover->GetPackGUID();
+            ack << uint32(0);  // flags
+            ack << uint32(0);  // time
+            // mt-check: allow MT050 world-thread ack from UpdateSessions: no map is updating
+            bot->GetSession()->HandleMoveTeleportAck(ack);
+        }
+
+        return;
+    }
+
     // These lists are cached for a few seconds and would still point at the old location after landing.
     aiObjectContext->GetValue<GuidVector>("possible new rpg targets")->Reset();
     aiObjectContext->GetValue<GuidVector>("possible new rpg game objects")->Reset();
@@ -1403,6 +1449,10 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
 
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
+    // Brain mode: chat is data for the brain, never a command (rows 1 and 2)
+    if (IsBrainBot())
+        return;
+
     // Whispers and party chat from other bots arrive on the speaker's thread, which may update another map
     if (bot && fromPlayer && (!CanChange(bot) || Acore::MapThreading::IsCrossMapWrite(bot)))
     {
@@ -1582,6 +1632,10 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
 void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
 {
     if (packet.empty())
+        return;
+
+    // Brain mode: only the client duties are handled, nothing fills the engine's queues (MD-12, row 13)
+    if (IsBrainBot() && !IsBrainDutyOpcode(packet.GetOpcode()))
         return;
 
     if (!bot || !bot->IsInWorld() || bot->IsDuringRemoveFromWorld())
@@ -1921,11 +1975,17 @@ bool PlayerbotAI::HandlesMasterOutgoingOpcode(uint16 opcode)
 
 void PlayerbotAI::HandleMasterIncomingPacket(WorldPacket const& packet)
 {
+    if (IsBrainBot())  // N4 backstop: nothing drains these queues
+        return;
+
     masterIncomingPacketHandlers.AddPacket(packet);
 }
 
 void PlayerbotAI::HandleMasterOutgoingPacket(WorldPacket const& packet)
 {
+    if (IsBrainBot())  // N4 backstop: nothing drains these queues
+        return;
+
     masterOutgoingPacketHandlers.AddPacket(packet);
 }
 

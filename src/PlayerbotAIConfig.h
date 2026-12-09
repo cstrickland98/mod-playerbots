@@ -358,6 +358,13 @@ public:
     bool RandomBotFixedLevel;
     bool DisableRandomLevels;
     float RandomBotXPRate;
+
+    // In-process brain adapter (BrainMgr copies these once at startup). The feature is off while the endpoint is empty.
+    std::string BrainEndpoint;
+    uint32 BrainMinIntervalMs;
+    uint32 BrainMaxUnits;
+    bool BrainLockstep;
+    uint32 BrainLockstepTimeoutMs;
     uint32 RandomBotAllianceRatio;
     uint32 RandomBotHordeRatio;
     bool DisableDeathKnightLogin;

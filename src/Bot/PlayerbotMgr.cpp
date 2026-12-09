@@ -6,6 +6,9 @@
 
 #include "PlayerbotMgr.h"
 #include "PlayerbotsDatabase.h"
+#include "BrainBot.h"
+#include "BrainInterest.h"
+#include "BrainMgr.h"
 #include "BroadcastHelper.h"
 #include "ChannelMgr.h"
 #include "CharacterCache.h"
@@ -67,6 +70,21 @@ private:
 Acore::Synchronized<std::unordered_set<ObjectGuid>> BotInitGuard::botsBeingInitialized;
 std::unordered_map<ObjectGuid, PendingBotLogin> PlayerbotHolder::botLoading;
 
+namespace
+{
+    // The brain slot a session is bound to; nullptr for every other session, at the cost of one load
+    BrainBot* FindBrainSlot(WorldSession const* session)
+    {
+        return BrainMgr::AnySlots() ? BrainMgr::Instance().FindBySession(session) : nullptr;
+    }
+
+    void ReleaseBrainSlot(WorldSession const* session, char const* reason)
+    {
+        if (BrainBot* slot = FindBrainSlot(session))
+            BrainMgr::Instance().Release(*slot, reason);
+    }
+}
+
 PlayerbotHolder::PlayerbotHolder() : PlayerbotAIBase(false) {}
 class PlayerbotLoginQueryHolder : public LoginQueryHolder
 {
@@ -81,7 +99,7 @@ public:
     uint32 GetMasterAccountId() const { return masterAccountId; }
 };
 
-void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId)
+void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId, BrainBot* brain)
 {
     ASSERT_PLAYERBOTS_WORLD_THREAD();
 
@@ -156,8 +174,20 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
     WorldSession* botSession =
         new WorldSession(accountId, "", 0x0, nullptr, SEC_PLAYER, EXPANSION_WRATH_OF_THE_LICH_KING, time_t(0),
                          sWorld->GetDefaultDbcLocale(), 0, false, false, 0);
-    // No client: broadcasts and object updates skip the bot for the packets its AI ignores
-    botSession->SetPacketInterest(&PlayerbotAI::GetBotPacketInterest());
+    if (brain)
+    {
+        // A recorded brain bot keeps the null interest: every packet, and the real-player lane (MD-16). Never
+        // SetLaneReasons. The interest must be fixed before the bot enters the world, so before the login below.
+        if (!brain->record)
+            botSession->SetPacketInterest(&BrainPacketInterest());
+
+        BrainMgr::Instance().BindSession(*brain, botSession);  // the tap sees the whole login burst
+    }
+    else
+    {
+        // No client: broadcasts and object updates skip the bot for the packets its AI ignores
+        botSession->SetPacketInterest(&PlayerbotAI::GetBotPacketInterest());
+    }
 
     botLoading.emplace(playerGuid, PendingBotLogin{masterAccountId, botSession, false});
 
@@ -190,6 +220,13 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
 
                 RandomPlayerbotMgr::instance().HandlePlayerBotLoginCallback(holder, botSession);
             });
+}
+
+bool PlayerbotHolder::IsLoginPending(ObjectGuid guid)
+{
+    ASSERT_PLAYERBOTS_WORLD_THREAD();
+
+    return botLoading.find(guid) != botLoading.end();
 }
 
 void PlayerbotHolder::AbandonPendingLogin(ObjectGuid guid)
@@ -229,6 +266,7 @@ void PlayerbotHolder::UpdatePendingLogins()
             continue;
 
         // Safe here: the processor has returned, nothing of the session is on the stack
+        ReleaseBrainSlot(session, "login failed");
         session->LogoutPlayer(true);
         Acore::MapThreading::DeferDelete(session);
         botLoading.erase(itr);
@@ -241,6 +279,7 @@ void PlayerbotHolder::ClearPendingLogins()
 
     for (auto const& [guid, pending] : botLoading)
     {
+        ReleaseBrainSlot(pending.session, "login failed");
         pending.session->LogoutPlayer(true);
         Acore::MapThreading::DeferDelete(pending.session);
     }
@@ -284,7 +323,9 @@ void PlayerbotHolder::HandlePlayerBotLoginCallback(PlayerbotLoginQueryHolder con
                   masterAccountId);
     }
 
-    sRandomPlayerbotMgr.OnPlayerLogin(bot);
+    // A brain bot is no real player for the random bots: it would join `players` and could become a master (N2)
+    if (!FindBrainSlot(botSession))
+        sRandomPlayerbotMgr.OnPlayerLogin(bot);
     auto op = std::make_unique<OnBotLoginOperation>(bot->GetGUID(), masterAccountId);
     PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(op));
 
@@ -521,6 +562,16 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
 
     PlayerbotsMgr::instance().AddPlayerbotData(bot, true);
     playerBots[bot->GetGUID()] = bot;
+
+    // A brain bot is driven by the adapter from here: none of the bot behaviour below applies (row 6, N3)
+    if (BrainBot* slot = FindBrainSlot(bot->GetSession()))
+    {
+        PlayerbotAI* brainAI = GET_PLAYERBOT_AI(bot);
+        if (brainAI && BrainMgr::Instance().Attach(*slot, brainAI) != BrainMgr::AttachResult::Released)
+            brainAI->AttachBrain(slot);  // Doomed while logging in: brain mode until its queued logout
+
+        return;
+    }
 
     OnBotLoginInternal(bot);
 

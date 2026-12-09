@@ -29,7 +29,8 @@ namespace
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_AFTER_UPDATE, AllowScope::AnyDistance,
             "runs the bot's AI and its master's bot manager in the player's grid task; other bots are changed through "
                 "PostToBot or their deferred input, world state through the world-thread processor",
-            "review:PlayerbotAI::UpdateAI and PlayerbotMgr::UpdateAI; mt-check MT070 guards other bots' AI use",
+            "review:PlayerbotAI::UpdateAI (a brain bot's update only runs BrainMgr::OnBotUpdate: published fields, its "
+                "own slot under the slot mutex) and PlayerbotMgr::UpdateAI; mt-check MT070 guards other bots' AI use",
             "b0bbf53d" },
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_CREATURE_KILL_CREDIT, AllowScope::Self,
             "copies the group's member GUIDs under the group lock and queues the guild kill-task check for the world "
@@ -60,8 +61,8 @@ namespace
             "review:OnPlayerBeforeTeleport", "b0bbf53d" },
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_CAN_UPDATE_OWN_VISIBILITY_ON_RELOCATION,
             AllowScope::Self,
-            "reads and writes the visibility timestamp of the player's own bot AI",
-            "review:OnPlayerCanUpdateOwnVisibilityOnRelocation", "b0bbf53d" },
+            "reads and writes the visibility timestamp of the player's own bot AI; a brain bot always passes",
+            "review:OnPlayerCanUpdateOwnVisibilityOnRelocation reads only the AI's atomic brain pointer", "b0bbf53d" },
         { "RandomBotLevelPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_LEVEL_CHANGED, AllowScope::Self,
             "queues the level reset of the bot for the world thread, by GUID",
             "review:RandomBotLevelMgr::OnBotLevelChanged queues BotLevelResetOperation", "b0bbf53d" },
@@ -101,9 +102,10 @@ namespace
 
         { "PlayerbotsServerScript", ScriptHookKind::Server, SERVERHOOK_ON_PACKET_SENT, AllowScope::AnyDistance,
             "hands a packet sent to a bot or a master to the bots, which queue it under a lock when the running task "
-                "may not change them",
+                "may not change them; copies a brain session's packet into that bot's out buffer under its slot mutex",
             "review:PlayerbotAI::HandleBotOutgoingPacket defers when CanChange(bot) is false; "
-                "PacketHandlingHelper::AddPacket locks its queue", "b0bbf53d" },
+                "PacketHandlingHelper::AddPacket locks its queue; BrainMgr::Tap takes one leaf slot mutex and touches "
+                "no game object", "b0bbf53d" },
 
         // Raid helpers: each acts only on its encounter's spells or creatures and returns early on maps that are not
         // instances, and instance maps never update in colour passes

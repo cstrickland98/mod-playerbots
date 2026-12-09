@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotWorldThreadProcessor.h"
+#include "BrainMgr.h"
 #include "Log.h"
 #include "MapMgr.h"
 #include "MapThreading.h"
@@ -135,6 +136,13 @@ void PlayerbotWorldThreadProcessor::RunOperation(PlayerbotOperation& operation, 
         if (!operation.IsValid())
         {
             LOG_DEBUG("playerbots", "Skipping invalid operation: {}", operation.GetName());
+            ++batch.skipped;
+        }
+        // Brain bot: the brain acts for it, an engine operation does not (rule G)
+        else if (BrainMgr::AnySlots() && !operation.AllowedForBrainBot() &&
+                 BrainMgr::IsBrainBotGuid(operation.GetBotGuid()))
+        {
+            LOG_DEBUG("playerbots", "Skipping {} operation for a brain bot", operation.GetName());
             ++batch.skipped;
         }
         else if (operation.Execute())

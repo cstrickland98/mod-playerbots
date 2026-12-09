@@ -87,6 +87,16 @@ public:
      * @return true if the operation must not be dropped
      */
     virtual bool MustHappen() const { return false; }
+
+    /**
+     * @brief Whether this operation may act on a brain bot (the in-process brain adapter's bot)
+     *
+     * A brain bot is driven by its brain, not by the bot engine: RunOperation skips an operation whose bot GUID
+     * is a brain bot unless this returns true. True only for the login and logout operations.
+     *
+     * @return true if the operation may run for a brain bot
+     */
+    virtual bool AllowedForBrainBot() const { return false; }
 };
 
 /**
