@@ -39,9 +39,9 @@
 // row may search the grid or ask a creature AI; IsFitToRequirements reads the summoner and owner through
 // ObjectAccessor, IsFriendlyTo and IsInPartyWith) and ActivateToQuest (quest state, loot templates, the dialog-status
 // script hook, which no game object script in the tree implements). Not read to the end: every Condition::Meets
-// case and IsGameObjectForQuests. So the view is built in the bot's serial lane (PlayerbotAI::UpdateAI): in the serial
-// prologue for a recorded bot, at the end of the colour pass for an unrecorded one, while no grid task of the map
-// runs; the same lane the module's gossip and quest-giver handlers, which ask the same conditions, use.
+// case and IsGameObjectForQuests. So the view is built in the bot's serial lane (PlayerbotAI::UpdateBrainView), in the
+// map's serial step after a full update's values flush, while no grid task of the map runs; the same lane the
+// module's gossip and quest-giver handlers, which ask the same conditions, use.
 
 namespace
 {

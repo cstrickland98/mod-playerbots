@@ -612,8 +612,8 @@ public:
     }
 };
 
-// The brain view step: the core calls OnMapUpdate only on a map's full update, right after it sent the values updates,
-// in the map's serial step (no colour pass running), so a view shows nothing its bot's client was not sent
+// The brain view step: the core calls OnMapUpdate only on a map's full update, after it sent the values updates, in the
+// map's serial step (no colour pass running). Values its DB scripts change in between reach clients one update later.
 class PlayerbotsMapScript : public AllMapScript
 {
 public:

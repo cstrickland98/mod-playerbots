@@ -2769,8 +2769,9 @@ Playerbots.AllowedLogFiles = ""
 Playerbots.Brain.Endpoint = ""
 
 # Minimum time between two views sent to the brain for one bot, in milliseconds (50 to 60000).
-# Views are built only at the full updates of the bot's map, after it sent its values to the clients
-# (worldserver.conf MapUpdateInterval), so this interval and the brain's wake times end at the next such update.
+# Views are built only at the full updates of the bot's map, after it sent its values to the clients. A map gets
+# one every third world update at most, and no more often than MapUpdateInterval (worldserver.conf), so this
+# interval and the brain's wake times end at the next such update.
 # In a comparison run it must equal the value of the other adapter.
 # Default: 200
 Playerbots.Brain.MinIntervalMs = 200
