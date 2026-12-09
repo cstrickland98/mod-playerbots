@@ -203,7 +203,7 @@ public:
 
     static bool HandleBrainRemoveCommand(ChatHandler* handler, PlayerIdentifier target)
     {
-        if (!BrainMgr::Instance().Doom(target.GetGUID()))
+        if (!BrainMgr::AnySlots() || !BrainMgr::Instance().Doom(target.GetGUID()))  // no singleton while off
         {
             handler->SendErrorMessage("{} is not a brain bot", target.GetName());
             return false;
@@ -215,6 +215,12 @@ public:
 
     static bool HandleBrainStatusCommand(ChatHandler* handler)
     {
+        if (sPlayerbotAIConfig.BrainEndpoint.empty())
+        {
+            handler->SendSysMessage("The brain adapter is off (Playerbots.Brain.Endpoint is empty)");
+            return true;
+        }
+
         std::vector<std::string> lines;
         BrainMgr::Instance().StatusLines(lines);
         for (std::string const& line : lines)
