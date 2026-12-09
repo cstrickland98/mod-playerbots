@@ -34,6 +34,7 @@
 #include <type_traits>
 #include <unordered_set>
 
+struct BrainBot;
 class Action;
 class AiObjectContext;
 template <class T>
@@ -453,7 +454,7 @@ public:
     static bool PostToBot(Player* target, Fn&& fn)
     {
         PlayerbotAI* targetAI = FindBotAI(target);
-        if (!targetAI)
+        if (!targetAI || targetAI->IsBrainBot())  // brain bot: N4, the caller takes its path for a player
             return false;
 
         // A bot on another map is updated by that map's thread, maybe at this moment, even with one thread per map
@@ -521,6 +522,14 @@ public:
     static bool HandlesMasterIncomingOpcode(uint16 opcode);
     static bool HandlesMasterOutgoingOpcode(uint16 opcode);
     void HandleTeleportAck();
+
+    // Brain mode (rewrite.P5-MODULE.md M1): the in-process brain adapter drives this bot instead of the engine.
+    // Both calls on the world thread: AttachBrain at login (also clears the taxi cheat the constructor may set),
+    // DetachBrain when the slot is released.
+    void AttachBrain(BrainBot* slot);
+    void DetachBrain();
+    bool IsBrainBot() const { return _brain.load(std::memory_order_relaxed) != nullptr; }
+
     void ChangeEngine(BotState type);
     void ChangeEngineOnCombat();
     void ChangeEngineOnNonCombat();
@@ -822,6 +831,7 @@ protected:
     Position jumpDestination = Position();
     uint32 nextTransportCheck = 0;
     bool spellInterruptRequested = false;
+    std::atomic<BrainBot*> _brain{nullptr};  // brain mode: the bot's slot; world thread writes, any thread reads
 
     uint32 updateSerial = 0;
     BotViewSlots viewSlots;
