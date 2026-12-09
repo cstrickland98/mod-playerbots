@@ -137,10 +137,8 @@ bool CanAct(Player* bot, WorldSession* session)
     return bot && session && bot->IsInWorld() && !bot->IsBeingTeleported() && !session->IsLoggingOut();
 }
 
-// MoveTo: one spline to the commanded point. Mode 0 (generatePath false) goes straight; mode 1 follows the core's
-// own path (PathGenerator on the mmaps, no forced destination, the call PointMovementGenerator makes). Not
-// MovePoint: PointMovementGenerator paths on the navmesh even with generatePath false. A root stops the walk
-// through the brain bot's SMSG_FORCE_MOVE_ROOT duty.
+// One spline to the point, straight or on the core's own path. Not MovePoint: it paths even with generatePath
+// false. A root stops the walk through the brain bot's SMSG_FORCE_MOVE_ROOT duty.
 void Walk(Player* bot, float x, float y, float z, bool generatePath)
 {
     MotionMaster* motionMaster = bot->GetMotionMaster();
