@@ -16,6 +16,7 @@
 #include "IpAddress.h"
 #include "Log.h"
 #include "MotionMaster.h"
+#include "MoveSplineInit.h"
 #include "ObjectAccessor.h"
 #include "Opcodes.h"
 #include "Player.h"
@@ -134,6 +135,23 @@ bool ParseEndpoint(std::string const& text, boost::asio::ip::tcp::endpoint& out,
 bool CanAct(Player* bot, WorldSession* session)
 {
     return bot && session && bot->IsInWorld() && !bot->IsBeingTeleported() && !session->IsLoggingOut();
+}
+
+// MoveTo mode 0: one straight spline to the commanded point. Not MovePoint: PointMovementGenerator paths on the
+// navmesh even with generatePath false. A root stops the walk through the brain bot's SMSG_FORCE_MOVE_ROOT duty.
+void MoveStraight(Player* bot, float x, float y, float z)
+{
+    MotionMaster* motionMaster = bot->GetMotionMaster();
+    if (bot->HasUnitFlag(UNIT_FLAG_DISABLE_MOVE) || bot->HasUnitState(UNIT_STATE_NOT_MOVE) ||
+        motionMaster->GetMotionSlot(MOTION_SLOT_CONTROLLED))
+        return;
+
+    // A generator left in the active slot would relaunch to its own point
+    motionMaster->Clear(false);
+
+    Movement::MoveSplineInit init(bot);
+    init.MoveTo(x, y, z, false);
+    init.Launch();
 }
 }  // namespace
 
@@ -821,8 +839,7 @@ void BrainMgr::ApplyOne(BrainWire::Apply const& apply)
                         break;
                     }
                     case BrainWire::EntryType::MoveTo:
-                        bot->GetMotionMaster()->MovePoint(0, entry.x, entry.y, entry.z, FORCED_MOVEMENT_NONE, 0.0f,
-                                                          0.0f, false);
+                        MoveStraight(bot, entry.x, entry.y, entry.z);
                         break;
                     case BrainWire::EntryType::Stop:
                         bot->GetMotionMaster()->Clear();
