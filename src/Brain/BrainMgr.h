@@ -30,14 +30,15 @@ class WorldSession;
 // a run (rewrite.P5-MODULE.md 9.5)
 struct BrainSettings
 {
-    std::string endpoint;  // "<ip>:<port>", loopback only; empty: the feature is off
-    uint32 minIntervalMs = 200;
-    uint32 maxUnits = 64;
-    bool lockstep = false;
-    uint32 lockstepTimeoutMs = 100;
-    // World config the view builder needs (rewrite.P5-MODULE.md 7.2)
-    bool allowTwoSideInteractionGroup = false;
-    uint32 instantTaxi = 0;
+    std::string Endpoint;  // "<ip>:<port>", loopback only; empty: the feature is off
+    uint32 MinIntervalMs = 200;
+    uint32 MaxUnits = 64;
+    bool Lockstep = false;
+    uint32 LockstepTimeoutMs = 100;
+    // World config the view builder needs (rewrite.P5-MODULE.md 7.2), read once at startup
+    bool AllowTwoSideInteractionGroup = false;
+    uint32 InstantTaxi = 0;  // the raw CONFIG_INSTANT_TAXI value
+    bool ObjectSparkles = false;
 };
 
 // The in-process brain adapter's module half (rewrite.P5-MODULE.md M4): the slot table and its state machine, the

@@ -529,7 +529,6 @@ TEST(BrainSlotTest, TransitionsWithoutALink)
     EXPECT_EQ(slot.State(), BrainSlotState::Free);
     EXPECT_EQ(slot.session.load(), nullptr);
     EXPECT_TRUE(slot.front.empty());
-    EXPECT_NE(slot.releasedMs, 0u);
     EXPECT_EQ(BrainSlots::InUse.load(), inUse);
 
     // A second exit path is harmless

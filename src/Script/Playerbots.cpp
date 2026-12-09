@@ -564,13 +564,14 @@ public:
             return;
 
         BrainSettings settings;
-        settings.endpoint = sPlayerbotAIConfig.BrainEndpoint;
-        settings.minIntervalMs = sPlayerbotAIConfig.BrainMinIntervalMs;
-        settings.maxUnits = sPlayerbotAIConfig.BrainMaxUnits;
-        settings.lockstep = sPlayerbotAIConfig.BrainLockstep;
-        settings.lockstepTimeoutMs = sPlayerbotAIConfig.BrainLockstepTimeoutMs;
-        settings.allowTwoSideInteractionGroup = sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP);
-        settings.instantTaxi = sWorld->getIntConfig(CONFIG_INSTANT_TAXI);
+        settings.Endpoint = sPlayerbotAIConfig.BrainEndpoint;
+        settings.MinIntervalMs = sPlayerbotAIConfig.BrainMinIntervalMs;
+        settings.MaxUnits = sPlayerbotAIConfig.BrainMaxUnits;
+        settings.Lockstep = sPlayerbotAIConfig.BrainLockstep;
+        settings.LockstepTimeoutMs = sPlayerbotAIConfig.BrainLockstepTimeoutMs;
+        settings.AllowTwoSideInteractionGroup = sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP);
+        settings.InstantTaxi = sWorld->getIntConfig(CONFIG_INSTANT_TAXI);
+        settings.ObjectSparkles = sWorld->getBoolConfig(CONFIG_OBJECT_SPARKLES);
         BrainMgr::Instance().Start(settings);
     }
 

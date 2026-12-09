@@ -264,14 +264,14 @@ void BrainMgr::Start(BrainSettings const& settings)
     ASSERT_PLAYERBOTS_WORLD_THREAD();
 
     _settings = settings;
-    if (IsStarted() || settings.endpoint.empty())
+    if (IsStarted() || settings.Endpoint.empty())
         return;
 
     boost::asio::ip::tcp::endpoint endpoint;
     std::string error;
-    if (!ParseEndpoint(settings.endpoint, endpoint, error))
+    if (!ParseEndpoint(settings.Endpoint, endpoint, error))
     {
-        LOG_ERROR("playerbots", "Playerbots.Brain.Endpoint '{}': {}; the brain link stays off", settings.endpoint,
+        LOG_ERROR("playerbots", "Playerbots.Brain.Endpoint '{}': {}; the brain link stays off", settings.Endpoint,
                   error);
         return;
     }
@@ -279,8 +279,8 @@ void BrainMgr::Start(BrainSettings const& settings)
     // The Go half checks these against its trace header (wow-next docs/BRAIN-WIRE.md 7.2)
     std::string peer = Acore::StringFormat(
         "mod-playerbots {} min_interval_ms={} max_units={} lockstep={} lockstep_timeout_ms={}", PLAYERBOTS_REVISION,
-        settings.minIntervalMs, settings.maxUnits, settings.lockstep ? 1 : 0, settings.lockstepTimeoutMs);
-    LOG_INFO("playerbots", "Brain link: connecting to {} as \"{}\"", settings.endpoint, peer);
+        settings.MinIntervalMs, settings.MaxUnits, settings.Lockstep ? 1 : 0, settings.LockstepTimeoutMs);
+    LOG_INFO("playerbots", "Brain link: connecting to {} as \"{}\"", settings.Endpoint, peer);
     _link.Start(endpoint, std::move(peer));
     _started.store(true, std::memory_order_release);
 }
@@ -609,7 +609,7 @@ void BrainMgr::OnBotUpdate(BrainBot& slot, Player* bot)
 
         nowMs = getMSTimeDiff(slot.attachMs, getMSTime());
         bool const due = nowMs >= slot.wakeAtMs ||
-                         (slot.eventPending && uint64(nowMs) >= uint64(slot.lastViewMs) + _settings.minIntervalMs);
+                         (slot.eventPending && uint64(nowMs) >= uint64(slot.lastViewMs) + _settings.MinIntervalMs);
         if (!due)
             return;
 
@@ -665,7 +665,7 @@ void BrainMgr::Drain()
 
     DoomLostAndBroken();
 
-    if (_settings.lockstep && !IsShuttingDown())
+    if (_settings.Lockstep && !IsShuttingDown())
         WaitLockstep();
 
     {
@@ -764,7 +764,7 @@ void BrainMgr::WaitLockstep()
     if (_lockstepWait.empty())
         return;
 
-    auto const deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(_settings.lockstepTimeoutMs);
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(_settings.LockstepTimeoutMs);
     std::unique_lock<std::mutex> lock(_applyMutex);
     _applyCv.wait_until(lock, deadline,
                         [this]()
