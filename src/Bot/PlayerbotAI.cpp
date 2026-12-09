@@ -326,7 +326,7 @@ PlayerbotAI::~PlayerbotAI()
 
 void PlayerbotAI::AttachBrain(BrainBot* slot)
 {
-    slot->ai = this;
+    // slot->ai is set by BrainMgr::Attach under the slot mutex
     _brain.store(slot, std::memory_order_relaxed);
 
     // The constructor gives the taxi cheat to a bot that has the cheat: a client does not fly for free (N5)
