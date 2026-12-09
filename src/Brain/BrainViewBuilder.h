@@ -15,8 +15,10 @@ class Player;
 struct BrainSettings;
 
 // Builds the body of a brain bot's View frame: sections 0x01 to 0x08 (wow-next docs/BRAIN.md 4.2 to 4.6,
-// BRAIN-WIRE.md 3), replacing the contents of `out`. Runs on the thread that updates the bot, in its own update;
+// BRAIN-WIRE.md 3), replacing the contents of `out`. Runs in the bot's serial lane (PlayerbotAI::RunInSerialLane);
 // reads the bot and, through its visibility container, the objects its client holds, and writes nothing but `out`.
-void BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint32 nowMs, std::vector<uint8>& out);
+// False, with `out` untouched, for a bot in GM or spectator mode: the core's rules for those viewers are not
+// re-implemented, so no view is sent.
+bool BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint32 nowMs, std::vector<uint8>& out);
 
 #endif

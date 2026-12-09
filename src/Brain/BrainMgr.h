@@ -112,7 +112,9 @@ public:
     // Any thread, from OnPacketSent: forwards the packet of a brain session to the link
     void Tap(WorldSession* session, WorldPacket const& packet);
 
-    // Map thread updating bot, from PlayerbotAI::UpdateAI: builds and queues a view when one is due
+    // Map thread updating the bot, from PlayerbotAI::UpdateAI: whether a view is due, so the view step is queued
+    bool IsViewDue(BrainBot& slot);
+    // The bot's serial lane (PlayerbotAI::RunInSerialLane): builds and queues a view when one is still due
     void OnBotUpdate(BrainBot& slot, Player* bot);
 
     // World thread, PlayerbotsWorldScript::OnUpdate: doomed bots' exits, the lockstep wait, the Apply entries
@@ -128,6 +130,8 @@ private:
     void OnLinkLost() override;
 
     BrainBot* FindByGuidRaw(uint64 guid);
+    // Under the slot mutex: Attached, no view outstanding, not shutting down, and the wake time or an event is due
+    bool IsViewDueLocked(BrainBot const& slot, uint32 nowMs) const;
     void DoomLostAndBroken();
     void WaitLockstep();
     void ApplyOne(BrainWire::Apply const& apply);

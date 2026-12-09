@@ -11,6 +11,7 @@
 #include <optional>
 #include <type_traits>
 
+#include "BrainViewBuilder.h"
 #include "ByteBuffer.h"
 #include "IpAddress.h"
 #include "Log.h"
@@ -30,10 +31,6 @@
 #ifndef PLAYERBOTS_REVISION
 #define PLAYERBOTS_REVISION "unknown"
 #endif
-
-// The view builder (rewrite.P5-MODULE.md 7.2, BrainViewBuilder): writes the A and S sections 0x01 to 0x08 of bot's
-// view into out, on the map thread updating bot
-void BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint32 nowMs, std::vector<uint8>& out);
 
 static_assert(BrainWire::OPCODE_COUNT == NUM_MSG_TYPES, "BrainWire::OPCODE_COUNT must equal NUM_MSG_TYPES");
 static_assert(std::is_same_v<BrainOpcodeSet, OpcodeSet>, "BrainOpcodeSet must be OpcodeSet");
@@ -505,19 +502,29 @@ void BrainMgr::Tap(WorldSession* session, WorldPacket const& packet)
     }
 }
 
+bool BrainMgr::IsViewDueLocked(BrainBot const& slot, uint32 nowMs) const
+{
+    if (slot.State() != BrainSlotState::Attached || slot.outstanding || IsShuttingDown())
+        return false;
+
+    return nowMs >= slot.wakeAtMs ||
+           (slot.eventPending && uint64(nowMs) >= uint64(slot.lastViewMs) + _settings.MinIntervalMs);
+}
+
+bool BrainMgr::IsViewDue(BrainBot& slot)
+{
+    std::lock_guard<std::mutex> lock(slot.mutex);
+    return IsViewDueLocked(slot, getMSTimeDiff(slot.attachMs, getMSTime()));
+}
+
 void BrainMgr::OnBotUpdate(BrainBot& slot, Player* bot)
 {
     uint32 seq = 0;
     uint32 nowMs = 0;
     {
         std::lock_guard<std::mutex> lock(slot.mutex);
-        if (slot.State() != BrainSlotState::Attached || slot.outstanding || IsShuttingDown())
-            return;
-
         nowMs = getMSTimeDiff(slot.attachMs, getMSTime());
-        bool const due = nowMs >= slot.wakeAtMs ||
-                         (slot.eventPending && uint64(nowMs) >= uint64(slot.lastViewMs) + _settings.MinIntervalMs);
-        if (!due)
+        if (!IsViewDueLocked(slot, nowMs))
             return;
 
         if (!_link.IsReady() || slot.linkGen.load(std::memory_order_relaxed) != _link.Generation())
@@ -529,9 +536,13 @@ void BrainMgr::OnBotUpdate(BrainBot& slot, Player* bot)
         seq = slot.seq + 1;
     }
 
-    // Built outside the lock, so a tap never waits for a build; viewBuf is this bot's update's alone
-    slot.viewBuf.clear();
-    BuildBrainView(bot, _settings, seq, nowMs, slot.viewBuf);
+    // Built outside the lock, so a tap never waits for a build; viewBuf is this bot's view step's alone
+    if (!BuildBrainView(bot, _settings, seq, nowMs, slot.viewBuf))
+    {
+        slot.viewsSkipped.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+
     uint16 const unreadable = ViewUnreadable(slot.viewBuf);
 
     bool broke = false;

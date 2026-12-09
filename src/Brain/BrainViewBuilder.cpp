@@ -14,7 +14,6 @@
 #include "BrainViewWire.h"
 #include "Creature.h"
 #include "DBCStores.h"
-#include "Errors.h"
 #include "GameObject.h"
 #include "Group.h"
 #include "Item.h"
@@ -40,7 +39,9 @@
 // row may search the grid or ask a creature AI; IsFitToRequirements reads the summoner and owner through
 // ObjectAccessor, IsFriendlyTo and IsInPartyWith) and ActivateToQuest (quest state, loot templates, the dialog-status
 // script hook, which no game object script in the tree implements). Not read to the end: every Condition::Meets
-// case and IsGameObjectForQuests. A recorded bot runs in the serial prologue, where all of this is allowed.
+// case and IsGameObjectForQuests. So the view is built in the bot's serial lane (PlayerbotAI::UpdateAI): in the serial
+// prologue for a recorded bot, at the end of the colour pass for an unrecorded one, while no grid task of the map
+// runs; the same lane the module's gossip and quest-giver handlers, which ask the same conditions, use.
 
 namespace
 {
@@ -161,7 +162,7 @@ bool InRaidWithBot(Unit const* unit, Player const* bot)
     return creatureTemplate && (creatureTemplate->type_flags & CREATURE_TYPE_FLAG_TREAT_AS_RAID_UNIT);
 }
 
-// UNIT_FIELD_FACTIONTEMPLATE (Unit.cpp:18082-18102); the spectator branches are asserted away
+// UNIT_FIELD_FACTIONTEMPLATE (Unit.cpp:18082-18102); the spectator branches never apply (BuildBrainView)
 uint32 ViewerFaction(Unit const* unit, Player const* bot, BrainViewParams const& params)
 {
     uint32 const faction = unit->GetPublishedUInt32Value(UNIT_FIELD_FACTIONTEMPLATE);
@@ -484,8 +485,13 @@ void BuildGameObjects(Player* bot, BrainViewScratch& scratch, BrainViewParams co
 }
 }  // namespace
 
-void BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint32 nowMs, std::vector<uint8>& out)
+bool BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint32 nowMs, std::vector<uint8>& out)
 {
+    // Brain bots are SEC_PLAYER sessions (PlayerbotMgr.cpp:157), so these modes are not expected; a bot in one gets
+    // no view rather than one built by the wrong rules
+    if (bot->IsGameMaster() || bot->IsSpectator() || bot->IsGMSpectator())
+        return false;
+
     PerformanceData* perfData = nullptr;
     if (sPerfMonitor.IsEnabled())
     {
@@ -493,9 +499,6 @@ void BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint
         perfData = buildViewData;
     }
     PerfMonitorScope perfScope(perfData);
-
-    // Brain bots are SEC_PLAYER sessions (PlayerbotMgr.cpp:157), so the core's GM and spectator branches never apply
-    ASSERT(!bot->IsGameMaster() && !bot->IsSpectator() && !bot->IsGMSpectator());
 
     BrainViewParams const params{settings.MaxUnits, settings.AllowTwoSideInteractionGroup, settings.InstantTaxi == 2,
                                  settings.ObjectSparkles};
@@ -516,4 +519,5 @@ void BuildBrainView(Player* bot, BrainSettings const& settings, uint32 seq, uint
 
     out.clear();
     EncodeBrainView(data, out);
+    return true;
 }

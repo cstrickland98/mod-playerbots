@@ -381,7 +381,18 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     // Brain mode: the adapter's view step stands in for the engine and the cheats (N5)
     if (BrainBot* brain = _brain.load(std::memory_order_relaxed))
     {
-        BrainMgr::Instance().OnBotUpdate(*brain, bot);
+        // The view's per-viewer rules ask conditions and scripts that can read beyond the bot (BrainViewBuilder.cpp),
+        // so it is built in the serial lane: now in the serial prologue (a recorded bot), else at the pass end
+        if (BrainMgr::Instance().IsViewDue(*brain))
+        {
+            RunInSerialLane(
+                [](Player* laneBot, PlayerbotAI* laneAI)
+                {
+                    if (BrainBot* laneBrain = laneAI->_brain.load(std::memory_order_relaxed))
+                        BrainMgr::Instance().OnBotUpdate(*laneBrain, laneBot);
+                });
+        }
+
         return;
     }
 
