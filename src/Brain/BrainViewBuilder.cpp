@@ -29,13 +29,18 @@
 // Sources: wow-next docs/BRAIN.md 4.2 to 4.6. Core lines are those of rewrite/p5-core (9cbf5730c).
 //
 // Per-viewer rules (BRAIN.md 4.3) are re-implemented for viewer = the bot, one function per field. Helper audit:
-// every core helper they call only reads. Replaced, because they reach other objects or global maps: GetLootRecipient
-// (ObjectAccessor) and GetLootRecipientGroup (sGroupMgr), inside isTappedBy, isAllowedToLoot and IsLootAllowedFor,
-// by GUID compares; IsInRaidWith (ObjectAccessor through GetCharmerOrOwnerOrSelf) by InRaidWithBot;
-// GetFactionTemplateEntry (thread_local log guard) by a store lookup. Called as they are, read-only but not local:
-// CanSeeVendor, CanSeeTrainer, CanSeeSpellClickOn (DB stores and conditions; a condition row may search the grid or
-// ask a creature AI) and ActivateToQuest (quest state, loot templates, the game object's dialog-status script hook,
-// which no game object script in the tree implements).
+// replaced, because they reach other objects or global maps: GetLootRecipient (ObjectAccessor) and
+// GetLootRecipientGroup (sGroupMgr), inside isTappedBy, isAllowedToLoot and IsLootAllowedFor, by GUID compares;
+// IsInRaidWith (ObjectAccessor through GetCharmerOrOwnerOrSelf) by InRaidWithBot; GetFactionTemplateEntry
+// (thread_local log guard) by a store lookup. Read and found to write nothing: hasLootRecipient,
+// HasAuraTypeWithCaster, the Loot queries, HasPendingBind, IsDamageEnoughForLootingAndReward, HasAllowedLooter,
+// IsTrainerValidForPlayer, HasQuestForGO, HaveQuestLootForPlayer, CanTakeQuest and the SatisfyQuest* checks with
+// msg = false, GetForcedRankIfAny, DisableMgr::IsDisabledFor. Called as they are, read-only as far as read but not
+// local, and allocating: CanSeeVendor, CanSeeTrainer and CanSeeSpellClickOn (DB stores and conditions; a condition
+// row may search the grid or ask a creature AI; IsFitToRequirements reads the summoner and owner through
+// ObjectAccessor, IsFriendlyTo and IsInPartyWith) and ActivateToQuest (quest state, loot templates, the dialog-status
+// script hook, which no game object script in the tree implements). Not read to the end: every Condition::Meets
+// case and IsGameObjectForQuests. A recorded bot runs in the serial prologue, where all of this is allowed.
 
 namespace
 {
