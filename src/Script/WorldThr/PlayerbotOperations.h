@@ -574,6 +574,7 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
     uint32 GetPriority() const override { return 70; }
     std::string GetName() const override { return "BotLogoutGroupCleanup"; }
+    bool AllowedForBrainBot() const override { return true; }  // MD-13: part of a brain bot's login and logout
 
     bool MustHappen() const override { return true; }
 
@@ -613,6 +614,7 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
     uint32 GetPriority() const override { return 70; }
     std::string GetName() const override { return "BotLogout"; }
+    bool AllowedForBrainBot() const override { return true; }  // MD-13: part of a brain bot's login and logout
     bool MustHappen() const override { return true; }
     bool IsValid() const override { return ObjectAccessor::FindConnectedPlayer(m_botGuid) != nullptr; }
 
@@ -716,6 +718,7 @@ public:
     ObjectGuid GetBotGuid() const override { return m_botGuid; }
     uint32 GetPriority() const override { return 100; }
     std::string GetName() const override { return "OnBotLogin"; }
+    bool AllowedForBrainBot() const override { return true; }  // MD-13: part of a brain bot's login and logout
 
     bool MustHappen() const override { return true; }
 

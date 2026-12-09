@@ -1871,6 +1871,10 @@ void RandomPlayerbotMgr::Revive(Player* player)
 
 void RandomPlayerbotMgr::RandomTeleport(Player* bot, std::vector<WorldLocation>& locs, bool hearth)
 {
+    // A brain bot goes where its brain sends it (row 11)
+    if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot); botAI && botAI->IsBrainBot())
+        return;
+
     // ignore when alrdy teleported or not in the world yet.
     if (bot->IsBeingTeleported() || !bot->IsInWorld())
         return;
@@ -3161,8 +3165,8 @@ void RandomPlayerbotMgr::OnPlayerLogin(Player* player)
                 continue;
 
             PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
-            if (!botAI || (botAI->GetMaster() && !GET_PLAYERBOT_AI(botAI->GetMaster())))
-                continue;
+            if (!botAI || botAI->IsBrainBot() || (botAI->GetMaster() && !GET_PLAYERBOT_AI(botAI->GetMaster())))
+                continue;  // brain bot: row 8, it has no master
 
             if (bot->InBattleground())
                 continue;
