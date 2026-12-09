@@ -7,6 +7,8 @@
 #include "Playerbots.h"
 #include "BattleGroundTactics.h"
 #include "BattlefieldScript.h"
+#include "BrainBot.h"
+#include "BrainMgr.h"
 #include "Channel.h"
 #include "CheckMountStateAction.h"
 #include "Config.h"
@@ -156,7 +158,7 @@ public:
             return true;
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
-        if (!botAI || IsSelfBot(player))
+        if (!botAI || IsSelfBot(player) || botAI->IsBrainBot())  // brain bot: N1, sees what a client sees
             return true;
 
         uint32 const now = getMSTime();
@@ -197,6 +199,11 @@ public:
 
     void OnPlayerBeforeLogout(Player* player) override
     {
+        // First: before OnPlayerLogout below deletes the AI the slot points at (release site 1, 9.4)
+        if (BrainMgr::AnySlots())
+            if (BrainBot* slot = BrainMgr::Instance().FindBySession(player->GetSession()))
+                BrainMgr::Instance().Release(*slot, "logout");
+
         if (PlayerbotMgr* playerbotMgr = GET_PLAYERBOT_MGR(player))
         {
             PlayerbotAI* botAI = PlayerbotsMgr::instance().GetPlayerbotAI(player);
@@ -444,6 +451,10 @@ public:
 
     void OnPacketSent(WorldSession* session, WorldPacket const& packet) override
     {
+        // First, before the player check: a brain bot's login burst is sent before its player is set up
+        if (BrainMgr::AnySlots())  // one relaxed load for every session
+            BrainMgr::Instance().Tap(session, packet);
+
         Player* player = session->GetPlayer();
 
         if (player == nullptr)
