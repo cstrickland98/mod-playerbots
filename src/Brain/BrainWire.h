@@ -94,10 +94,20 @@ public:
     void Bool(bool value) { U8(value ? 1 : 0); }
     void Str(std::string_view value);  // cut at 4096 bytes on a UTF-8 boundary
     void Bytes(uint8 const* data, size_t size);
+    void Count(size_t count) { U16(static_cast<uint16>(count)); }  // a list count; callers cap their lists
 
     // Writes a frame header with a zero length and returns where the length goes; EndFrame patches it.
     size_t BeginFrame(FrameKind kind, uint64 bot);
     void EndFrame(size_t lengthAt);
+
+    // A view section (BRAIN-WIRE.md 3): BeginSection writes the tag and a zero length and returns where the body
+    // starts; EndSection patches the body length.
+    size_t BeginSection(uint8 tag);
+    void EndSection(size_t bodyStart);
+
+    // Overwrite bytes already written
+    void PatchU16(size_t at, uint16 value);
+    void PatchU32(size_t at, uint32 value);
 
 private:
     std::vector<uint8>& _out;

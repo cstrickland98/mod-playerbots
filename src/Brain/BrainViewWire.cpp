@@ -6,70 +6,21 @@
 
 #include "BrainViewWire.h"
 
-#include <bit>
 #include <cstddef>
+
+#include "BrainWire.h"
 
 namespace
 {
+using BrainWire::Writer;
+
 constexpr std::size_t HEADER_BODY_SIZE = 14;  // Seq, NowMs, UnitsCut, ObjectsCut, Unreadable
 constexpr uint16 HIGH_GUID_PET = 0xF140;
 constexpr uint32 PLAYER_FLAG_GHOST = 0x10;
 constexpr uint8 AURA_FLAG_POSITIVE = 0x10;
 constexpr uint8 AURA_FLAG_DURATION = 0x20;
 
-// Little-endian writer over the output vector (BRAIN-WIRE.md 2), independent of the host byte order.
-class WireWriter
-{
-public:
-    explicit WireWriter(std::vector<uint8>& out) : _out(out) {}
-
-    void U8(uint8 value) { _out.push_back(value); }
-    void U16(uint16 value)
-    {
-        _out.push_back(uint8(value));
-        _out.push_back(uint8(value >> 8));
-    }
-    void U32(uint32 value)
-    {
-        for (uint32 shift = 0; shift < 32; shift += 8)
-            _out.push_back(uint8(value >> shift));
-    }
-    void U64(uint64 value)
-    {
-        for (uint32 shift = 0; shift < 64; shift += 8)
-            _out.push_back(uint8(value >> shift));
-    }
-    void I32(int32 value) { U32(static_cast<uint32>(value)); }
-    void F32(float value) { U32(std::bit_cast<uint32>(value)); }  // the value's own bits, no rounding
-    void Bool(bool value) { U8(value ? 1 : 0); }
-    void Count(std::size_t count) { U16(static_cast<uint16>(count)); }
-
-    // Starts a section: writes its tag and a length placeholder; returns where the body starts.
-    std::size_t BeginSection(uint8 tag)
-    {
-        U8(tag);
-        U32(0);
-        return _out.size();
-    }
-    // Writes the body length of the section whose body starts at `bodyStart`.
-    void EndSection(std::size_t bodyStart) { PatchU32(bodyStart - 4, static_cast<uint32>(_out.size() - bodyStart)); }
-
-    void PatchU16(std::size_t at, uint16 value)
-    {
-        _out[at] = uint8(value);
-        _out[at + 1] = uint8(value >> 8);
-    }
-    void PatchU32(std::size_t at, uint32 value)
-    {
-        for (uint32 i = 0; i < 4; ++i)
-            _out[at + i] = uint8(value >> (8 * i));
-    }
-
-private:
-    std::vector<uint8>& _out;
-};
-
-void PutSelf(WireWriter& w, BrainViewSelf const& s)
+void PutSelf(Writer& w, BrainViewSelf const& s)
 {
     w.U64(s.Guid);
     w.F32(s.X);
@@ -100,7 +51,7 @@ void PutSelf(WireWriter& w, BrainViewSelf const& s)
     w.Bool(s.Dead);
 }
 
-void PutInventory(WireWriter& w, BrainViewData const& data)
+void PutInventory(Writer& w, BrainViewData const& data)
 {
     w.Count(data.Items.size());
     for (BrainViewItem const& item : data.Items)
@@ -121,7 +72,7 @@ void PutInventory(WireWriter& w, BrainViewData const& data)
     }
 }
 
-void PutUnits(WireWriter& w, std::vector<BrainViewUnit> const& units)
+void PutUnits(Writer& w, std::vector<BrainViewUnit> const& units)
 {
     w.Count(units.size());
     for (BrainViewUnit const& u : units)
@@ -146,7 +97,7 @@ void PutUnits(WireWriter& w, std::vector<BrainViewUnit> const& units)
     }
 }
 
-void PutAuras(WireWriter& w, std::vector<BrainViewAura> const& auras)
+void PutAuras(Writer& w, std::vector<BrainViewAura> const& auras)
 {
     w.Count(auras.size());
     for (BrainViewAura const& a : auras)
@@ -163,7 +114,7 @@ void PutAuras(WireWriter& w, std::vector<BrainViewAura> const& auras)
     }
 }
 
-void PutGameObjects(WireWriter& w, std::vector<BrainViewGameObject> const& gameObjects)
+void PutGameObjects(Writer& w, std::vector<BrainViewGameObject> const& gameObjects)
 {
     w.Count(gameObjects.size());
     for (BrainViewGameObject const& g : gameObjects)
@@ -184,7 +135,7 @@ void PutGameObjects(WireWriter& w, std::vector<BrainViewGameObject> const& gameO
 
 void EncodeBrainView(BrainViewData const& data, std::vector<uint8>& out)
 {
-    WireWriter w(out);
+    Writer w(out);
 
     // The header goes first on the wire but is written last: its counts are the builder's last results.
     std::size_t const headerBody = w.BeginSection(BRAIN_VIEW_TAG_HEADER);

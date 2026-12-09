@@ -117,11 +117,27 @@ size_t Writer::BeginFrame(FrameKind kind, uint64 bot)
     return lengthAt;
 }
 
-void Writer::EndFrame(size_t lengthAt)
+void Writer::EndFrame(size_t lengthAt) { PatchU32(lengthAt, static_cast<uint32>(_out.size() - lengthAt - 4)); }
+
+size_t Writer::BeginSection(uint8 tag)
 {
-    uint32 const length = static_cast<uint32>(_out.size() - lengthAt - 4);
+    U8(tag);
+    U32(0);
+    return _out.size();
+}
+
+void Writer::EndSection(size_t bodyStart) { PatchU32(bodyStart - 4, static_cast<uint32>(_out.size() - bodyStart)); }
+
+void Writer::PatchU16(size_t at, uint16 value)
+{
+    _out[at] = static_cast<uint8>(value);
+    _out[at + 1] = static_cast<uint8>(value >> 8);
+}
+
+void Writer::PatchU32(size_t at, uint32 value)
+{
     for (size_t i = 0; i < 4; ++i)
-        _out[lengthAt + i] = static_cast<uint8>(length >> (8 * i));
+        _out[at + i] = static_cast<uint8>(value >> (8 * i));
 }
 
 void Reader::Fail(char const* what)
