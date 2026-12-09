@@ -7,83 +7,84 @@
 // The brain link's frame codec against the fixtures of wow-next docs/BRAIN-WIRE.md 9.4, and the slot rules of
 // rewrite.P5-MODULE.md 4.1, 5.1 and 6.4 on slots without a link.
 
-#include "BrainBot.h"
-#include "BrainMgr.h"
-#include "BrainWire.h"
-#include "gtest/gtest.h"
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <string>
 #include <vector>
 
+#include "BrainBot.h"
+#include "BrainMgr.h"
+#include "BrainWire.h"
+#include "gtest/gtest.h"
+
 namespace
 {
-    std::vector<uint8> Hex(std::string const& text)
-    {
-        std::vector<uint8> out;
-        for (size_t i = 0; i + 1 < text.size(); i += 2)
-            out.push_back(static_cast<uint8>(std::stoul(text.substr(i, 2), nullptr, 16)));
+std::vector<uint8> Hex(std::string const& text)
+{
+    std::vector<uint8> out;
+    for (size_t i = 0; i + 1 < text.size(); i += 2)
+        out.push_back(static_cast<uint8>(std::stoul(text.substr(i, 2), nullptr, 16)));
 
-        return out;
-    }
-
-    // frame_hello_module.bin: kind 1, bot 0, Hello 1.0, peer "mod-playerbots ac001f15"
-    std::string const HELLO_MODULE_HEX =
-        "01000000000000000021000000574e42570100000017006d6f642d706c61796572626f7473206163303031663135";
-
-    // frame_apply.bin: kind 17, bot 5, the Apply for decision_b2
-    std::string const APPLY_HEX =
-        "1105000000000000003e000000070000003011000002001201a10103000708090061667465725f6275790704040073656c6c01a001"
-        "1400030000f0480030f1070000000000004000000000";
-
-    // The Apply body of frame_apply.bin, decoded in place
-    bool DecodeBody(std::vector<uint8> body, BrainWire::Apply& apply, std::string& error)
-    {
-        apply.body = std::move(body);
-        return BrainWire::DecodeApply(apply, error);
-    }
-
-    std::vector<uint8> ApplyFixtureBody()
-    {
-        std::vector<uint8> frame = Hex(APPLY_HEX);
-        return std::vector<uint8>(frame.begin() + BrainWire::FRAME_HEADER_SIZE, frame.end());
-    }
-
-    // An Apply body: Seq 1, no timer, no wake opcodes, then count entries already encoded in entries
-    std::vector<uint8> ApplyBody(uint16 count, std::vector<uint8> const& entries)
-    {
-        std::vector<uint8> body;
-        BrainWire::Writer writer(body);
-        writer.U32(1);
-        writer.U32(BrainWire::NO_TIMER);
-        writer.U16(0);
-        writer.U16(count);
-        writer.Bytes(entries.data(), entries.size());
-        return body;
-    }
-
-    // Keeps BrainSlots::InUse balanced: every test slot taken is freed again
-    struct TestSlot
-    {
-        BrainBot slot;
-
-        explicit TestSlot(BrainSlotState state, uint64 guid = 5)
-        {
-            std::lock_guard<std::mutex> lock(slot.mutex);
-            slot.ResetLocked();
-            slot.guid.store(guid);
-            slot.TakeLocked(state);
-        }
-
-        ~TestSlot()
-        {
-            std::lock_guard<std::mutex> lock(slot.mutex);
-            if (slot.State() != BrainSlotState::Free)
-                slot.FreeLocked();
-        }
-    };
+    return out;
 }
+
+// frame_hello_module.bin: kind 1, bot 0, Hello 1.0, peer "mod-playerbots ac001f15"
+std::string const HELLO_MODULE_HEX =
+    "01000000000000000021000000574e42570100000017006d6f642d706c61796572626f7473206163303031663135";
+
+// frame_apply.bin: kind 17, bot 5, the Apply for decision_b2
+std::string const APPLY_HEX =
+    "1105000000000000003e000000070000003011000002001201a10103000708090061667465725f6275790704040073656c6c01a001"
+    "1400030000f0480030f1070000000000004000000000";
+
+// The Apply body of frame_apply.bin, decoded in place
+bool DecodeBody(std::vector<uint8> body, BrainWire::Apply& apply, std::string& error)
+{
+    apply.body = std::move(body);
+    return BrainWire::DecodeApply(apply, error);
+}
+
+std::vector<uint8> ApplyFixtureBody()
+{
+    std::vector<uint8> frame = Hex(APPLY_HEX);
+    return std::vector<uint8>(frame.begin() + BrainWire::FRAME_HEADER_SIZE, frame.end());
+}
+
+// An Apply body: Seq 1, no timer, no wake opcodes, then count entries already encoded in entries
+std::vector<uint8> ApplyBody(uint16 count, std::vector<uint8> const& entries)
+{
+    std::vector<uint8> body;
+    BrainWire::Writer writer(body);
+    writer.U32(1);
+    writer.U32(BrainWire::NO_TIMER);
+    writer.U16(0);
+    writer.U16(count);
+    writer.Bytes(entries.data(), entries.size());
+    return body;
+}
+
+// Keeps BrainSlots::InUse balanced: every test slot taken is freed again
+struct TestSlot
+{
+    BrainBot slot;
+
+    explicit TestSlot(BrainSlotState state, uint64 guid = 5)
+    {
+        std::lock_guard<std::mutex> lock(slot.mutex);
+        slot.ResetLocked();
+        slot.guid.store(guid);
+        slot.TakeLocked(state);
+    }
+
+    ~TestSlot()
+    {
+        std::lock_guard<std::mutex> lock(slot.mutex);
+        if (slot.State() != BrainSlotState::Free)
+            slot.FreeLocked();
+    }
+};
+}  // namespace
 
 TEST(BrainWireTest, HelloModuleFixture)
 {
@@ -114,23 +115,19 @@ TEST(BrainWireTest, HelloRejects)
 
     std::vector<uint8> badMagic = body;
     badMagic[0] = 'X';
-    EXPECT_EQ(BrainWire::DecodeHello(badMagic.data(), badMagic.size(), hello, error),
-              BrainWire::HelloResult::BadMagic);
+    EXPECT_EQ(BrainWire::DecodeHello(badMagic.data(), badMagic.size(), hello, error), BrainWire::HelloResult::BadMagic);
 
     std::vector<uint8> badMajor = body;
     badMajor[4] = 2;
-    EXPECT_EQ(BrainWire::DecodeHello(badMajor.data(), badMajor.size(), hello, error),
-              BrainWire::HelloResult::BadMajor);
+    EXPECT_EQ(BrainWire::DecodeHello(badMajor.data(), badMajor.size(), hello, error), BrainWire::HelloResult::BadMajor);
 
     std::vector<uint8> otherMinor = body;
     otherMinor[6] = 7;
-    EXPECT_EQ(BrainWire::DecodeHello(otherMinor.data(), otherMinor.size(), hello, error),
-              BrainWire::HelloResult::Ok);
+    EXPECT_EQ(BrainWire::DecodeHello(otherMinor.data(), otherMinor.size(), hello, error), BrainWire::HelloResult::Ok);
     EXPECT_EQ(hello.minor, 7);
 
     EXPECT_EQ(BrainWire::DecodeHello(body.data(), 3, hello, error), BrainWire::HelloResult::Malformed);
-    EXPECT_EQ(BrainWire::DecodeHello(body.data(), body.size() - 1, hello, error),
-              BrainWire::HelloResult::Malformed);
+    EXPECT_EQ(BrainWire::DecodeHello(body.data(), body.size() - 1, hello, error), BrainWire::HelloResult::Malformed);
 
     // Bytes after the peer string are a later minor's fields: ignored
     std::vector<uint8> longer = body;
@@ -356,7 +353,8 @@ TEST(BrainWireTest, Primitives)
     writer.F32(-0.0f);
     writer.Bool(true);
     writer.Str("\xc3\xa9");  // e acute
-    EXPECT_EQ(out, Hex("125634debc9a780807060504030201ffffffff0000008001" "0200c3a9"));
+    EXPECT_EQ(out, Hex("125634debc9a780807060504030201ffffffff0000008001"
+                       "0200c3a9"));
 
     BrainWire::Reader reader(out.data(), out.size());
     EXPECT_EQ(reader.U8(), 0x12);
@@ -406,13 +404,13 @@ TEST(BrainWireTest, Utf8Validation)
 
     EXPECT_TRUE(valid(""));
     EXPECT_TRUE(valid("616263"));
-    EXPECT_TRUE(valid("c3a9"));      // e acute
-    EXPECT_TRUE(valid("e282ac"));    // euro sign
-    EXPECT_TRUE(valid("f09f9880"));  // U+1F600
-    EXPECT_TRUE(valid("f48fbfbf"));  // U+10FFFF
-    EXPECT_FALSE(valid("c080"));     // overlong
-    EXPECT_FALSE(valid("e08080"));   // overlong
-    EXPECT_FALSE(valid("eda080"));   // surrogate
+    EXPECT_TRUE(valid("c3a9"));       // e acute
+    EXPECT_TRUE(valid("e282ac"));     // euro sign
+    EXPECT_TRUE(valid("f09f9880"));   // U+1F600
+    EXPECT_TRUE(valid("f48fbfbf"));   // U+10FFFF
+    EXPECT_FALSE(valid("c080"));      // overlong
+    EXPECT_FALSE(valid("e08080"));    // overlong
+    EXPECT_FALSE(valid("eda080"));    // surrogate
     EXPECT_FALSE(valid("f4908080"));  // above U+10FFFF
     EXPECT_FALSE(valid("c3"));        // truncated
     EXPECT_FALSE(valid("c328"));      // bad continuation

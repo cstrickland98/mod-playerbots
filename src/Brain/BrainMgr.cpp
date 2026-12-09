@@ -5,6 +5,12 @@
  */
 
 #include "BrainMgr.h"
+
+#include <algorithm>
+#include <charconv>
+#include <optional>
+#include <type_traits>
+
 #include "ByteBuffer.h"
 #include "IpAddress.h"
 #include "Log.h"
@@ -20,10 +26,6 @@
 #include "Timer.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
-#include <algorithm>
-#include <charconv>
-#include <optional>
-#include <type_traits>
 
 #ifndef PLAYERBOTS_REVISION
 #define PLAYERBOTS_REVISION "unknown"
@@ -38,85 +40,105 @@ static_assert(std::is_same_v<BrainOpcodeSet, OpcodeSet>, "BrainOpcodeSet must be
 
 namespace
 {
-    // The CMSG opcodes of the brain commands (wow-next docs/BRAIN.md 5.2, kinds 1 to 36); every other packet entry
-    // is refused with reason 1
-    constexpr std::array<uint16, 34> BRAIN_CMSG_ALLOWLIST = {
-        CMSG_SET_SELECTION,           CMSG_ATTACKSWING,       CMSG_ATTACKSTOP,
-        CMSG_CAST_SPELL,              CMSG_CANCEL_CAST,       CMSG_CANCEL_AURA,
-        CMSG_USE_ITEM,                CMSG_LOOT,              CMSG_LOOT_MONEY,
-        CMSG_AUTOSTORE_LOOT_ITEM,     CMSG_LOOT_RELEASE,      CMSG_GAMEOBJ_USE,
-        CMSG_GOSSIP_HELLO,            CMSG_GOSSIP_SELECT_OPTION, CMSG_QUESTGIVER_HELLO,
-        CMSG_QUESTGIVER_ACCEPT_QUEST, CMSG_QUESTGIVER_COMPLETE_QUEST, CMSG_QUESTGIVER_CHOOSE_REWARD,
-        CMSG_QUESTLOG_REMOVE_QUEST,   CMSG_LIST_INVENTORY,    CMSG_BUY_ITEM,
-        CMSG_SELL_ITEM,               CMSG_BUYBACK_ITEM,      CMSG_REPAIR_ITEM,
-        CMSG_AUTOEQUIP_ITEM,          CMSG_GROUP_INVITE,      CMSG_GROUP_ACCEPT,
-        CMSG_GROUP_DECLINE,           CMSG_GROUP_DISBAND,     CMSG_MESSAGECHAT,
-        CMSG_JOIN_CHANNEL,            CMSG_REPOP_REQUEST,     CMSG_RECLAIM_CORPSE,
-        CMSG_RESURRECT_RESPONSE};
+// The CMSG opcodes of the brain commands (wow-next docs/BRAIN.md 5.2, kinds 1 to 36); every other packet entry
+// is refused with reason 1
+constexpr std::array<uint16, 34> BRAIN_CMSG_ALLOWLIST = {CMSG_SET_SELECTION,
+                                                         CMSG_ATTACKSWING,
+                                                         CMSG_ATTACKSTOP,
+                                                         CMSG_CAST_SPELL,
+                                                         CMSG_CANCEL_CAST,
+                                                         CMSG_CANCEL_AURA,
+                                                         CMSG_USE_ITEM,
+                                                         CMSG_LOOT,
+                                                         CMSG_LOOT_MONEY,
+                                                         CMSG_AUTOSTORE_LOOT_ITEM,
+                                                         CMSG_LOOT_RELEASE,
+                                                         CMSG_GAMEOBJ_USE,
+                                                         CMSG_GOSSIP_HELLO,
+                                                         CMSG_GOSSIP_SELECT_OPTION,
+                                                         CMSG_QUESTGIVER_HELLO,
+                                                         CMSG_QUESTGIVER_ACCEPT_QUEST,
+                                                         CMSG_QUESTGIVER_COMPLETE_QUEST,
+                                                         CMSG_QUESTGIVER_CHOOSE_REWARD,
+                                                         CMSG_QUESTLOG_REMOVE_QUEST,
+                                                         CMSG_LIST_INVENTORY,
+                                                         CMSG_BUY_ITEM,
+                                                         CMSG_SELL_ITEM,
+                                                         CMSG_BUYBACK_ITEM,
+                                                         CMSG_REPAIR_ITEM,
+                                                         CMSG_AUTOEQUIP_ITEM,
+                                                         CMSG_GROUP_INVITE,
+                                                         CMSG_GROUP_ACCEPT,
+                                                         CMSG_GROUP_DECLINE,
+                                                         CMSG_GROUP_DISBAND,
+                                                         CMSG_MESSAGECHAT,
+                                                         CMSG_JOIN_CHANNEL,
+                                                         CMSG_REPOP_REQUEST,
+                                                         CMSG_RECLAIM_CORPSE,
+                                                         CMSG_RESURRECT_RESPONSE};
 
-    bool IsBrainCommandOpcode(uint16 opcode)
-    {
-        return std::find(BRAIN_CMSG_ALLOWLIST.begin(), BRAIN_CMSG_ALLOWLIST.end(), opcode) !=
-               BRAIN_CMSG_ALLOWLIST.end();
-    }
-
-    // Header section 0x01: tag u8, length u32, Seq u32, NowMs u32, UnitsCut u16, ObjectsCut u16, Unreadable u16
-    constexpr size_t VIEW_UNREADABLE_AT = 17;
-
-    uint16 ViewUnreadable(std::vector<uint8> const& view)
-    {
-        if (view.size() < VIEW_UNREADABLE_AT + 2 || view[0] != 0x01)
-            return 0;
-
-        return static_cast<uint16>(view[VIEW_UNREADABLE_AT] | (view[VIEW_UNREADABLE_AT + 1] << 8));
-    }
-
-    bool ParseEndpoint(std::string const& text, boost::asio::ip::tcp::endpoint& out, std::string& error)
-    {
-        size_t const colon = text.rfind(':');
-        if (colon == std::string::npos)
-        {
-            error = "not <ip>:<port>";
-            return false;
-        }
-
-        std::string host = text.substr(0, colon);
-        if (host.size() >= 2 && host.front() == '[' && host.back() == ']')
-            host = host.substr(1, host.size() - 2);
-
-        boost::system::error_code ec;
-        boost::asio::ip::address const address = Acore::Net::make_address(host, ec);
-        if (ec)
-        {
-            error = "bad address: " + ec.message();
-            return false;
-        }
-
-        // The link makes bots act, so it stays on this host until an owner asks for more
-        if (!address.is_loopback())
-        {
-            error = "not a loopback address";
-            return false;
-        }
-
-        uint32 port = 0;
-        std::string const portText = text.substr(colon + 1);
-        auto const [end, parseError] = std::from_chars(portText.data(), portText.data() + portText.size(), port);
-        if (parseError != std::errc() || end != portText.data() + portText.size() || port == 0 || port > 65535)
-        {
-            error = "bad port";
-            return false;
-        }
-
-        out = boost::asio::ip::tcp::endpoint(address, static_cast<uint16>(port));
-        return true;
-    }
-
-    bool CanAct(Player* bot, WorldSession* session)
-    {
-        return bot && session && bot->IsInWorld() && !bot->IsBeingTeleported() && !session->IsLoggingOut();
-    }
+bool IsBrainCommandOpcode(uint16 opcode)
+{
+    return std::find(BRAIN_CMSG_ALLOWLIST.begin(), BRAIN_CMSG_ALLOWLIST.end(), opcode) != BRAIN_CMSG_ALLOWLIST.end();
 }
+
+// Header section 0x01: tag u8, length u32, Seq u32, NowMs u32, UnitsCut u16, ObjectsCut u16, Unreadable u16
+constexpr size_t VIEW_UNREADABLE_AT = 17;
+
+uint16 ViewUnreadable(std::vector<uint8> const& view)
+{
+    if (view.size() < VIEW_UNREADABLE_AT + 2 || view[0] != 0x01)
+        return 0;
+
+    return static_cast<uint16>(view[VIEW_UNREADABLE_AT] | (view[VIEW_UNREADABLE_AT + 1] << 8));
+}
+
+bool ParseEndpoint(std::string const& text, boost::asio::ip::tcp::endpoint& out, std::string& error)
+{
+    size_t const colon = text.rfind(':');
+    if (colon == std::string::npos)
+    {
+        error = "not <ip>:<port>";
+        return false;
+    }
+
+    std::string host = text.substr(0, colon);
+    if (host.size() >= 2 && host.front() == '[' && host.back() == ']')
+        host = host.substr(1, host.size() - 2);
+
+    boost::system::error_code ec;
+    boost::asio::ip::address const address = Acore::Net::make_address(host, ec);
+    if (ec)
+    {
+        error = "bad address: " + ec.message();
+        return false;
+    }
+
+    // The link makes bots act, so it stays on this host until an owner asks for more
+    if (!address.is_loopback())
+    {
+        error = "not a loopback address";
+        return false;
+    }
+
+    uint32 port = 0;
+    std::string const portText = text.substr(colon + 1);
+    auto const [end, parseError] = std::from_chars(portText.data(), portText.data() + portText.size(), port);
+    if (parseError != std::errc() || end != portText.data() + portText.size() || port == 0 || port > 65535)
+    {
+        error = "bad port";
+        return false;
+    }
+
+    out = boost::asio::ip::tcp::endpoint(address, static_cast<uint16>(port));
+    return true;
+}
+
+bool CanAct(Player* bot, WorldSession* session)
+{
+    return bot && session && bot->IsInWorld() && !bot->IsBeingTeleported() && !session->IsLoggingOut();
+}
+}  // namespace
 
 char const* BrainSlotStateName(BrainSlotState state)
 {
@@ -255,10 +277,9 @@ void BrainMgr::Start(BrainSettings const& settings)
     }
 
     // The Go half checks these against its trace header (wow-next docs/BRAIN-WIRE.md 7.2)
-    std::string peer =
-        Acore::StringFormat("mod-playerbots {} min_interval_ms={} max_units={} lockstep={} lockstep_timeout_ms={}",
-                            PLAYERBOTS_REVISION, settings.minIntervalMs, settings.maxUnits,
-                            settings.lockstep ? 1 : 0, settings.lockstepTimeoutMs);
+    std::string peer = Acore::StringFormat(
+        "mod-playerbots {} min_interval_ms={} max_units={} lockstep={} lockstep_timeout_ms={}", PLAYERBOTS_REVISION,
+        settings.minIntervalMs, settings.maxUnits, settings.lockstep ? 1 : 0, settings.lockstepTimeoutMs);
     LOG_INFO("playerbots", "Brain link: connecting to {} as \"{}\"", settings.endpoint, peer);
     _link.Start(endpoint, std::move(peer));
     _started.store(true, std::memory_order_release);
@@ -533,8 +554,8 @@ void BrainMgr::StatusLines(std::vector<std::string>& lines)
             slot.tapBytes.load(), slot.maxUnreadable.load()));
     }
 
-    lines.push_back(Acore::StringFormat("link {} generation {}", BrainLinkStateName(_link.State()),
-                                        _link.Generation()));
+    lines.push_back(
+        Acore::StringFormat("link {} generation {}", BrainLinkStateName(_link.State()), _link.Generation()));
 }
 
 void BrainMgr::Tap(WorldSession* session, WorldPacket const& packet)
@@ -632,8 +653,7 @@ void BrainMgr::OnBotUpdate(BrainBot& slot, Player* bot)
     }
 
     if (broke)
-        LOG_ERROR("playerbots", "Brain bot {}: unsent frames passed 64 MiB; it will be logged out",
-                  bot->GetName());
+        LOG_ERROR("playerbots", "Brain bot {}: unsent frames passed 64 MiB; it will be logged out", bot->GetName());
 }
 
 void BrainMgr::Drain()
@@ -707,8 +727,7 @@ void BrainMgr::DoomLostAndBroken()
     {
         std::lock_guard<std::mutex> lock(slot.mutex);
         BrainSlotState const state = slot.State();
-        if (state != BrainSlotState::Registered && state != BrainSlotState::Attached &&
-            state != BrainSlotState::Broken)
+        if (state != BrainSlotState::Registered && state != BrainSlotState::Attached && state != BrainSlotState::Broken)
             continue;
 
         if (!ready || slot.linkGen.load(std::memory_order_relaxed) != generation)
@@ -738,8 +757,7 @@ void BrainMgr::WaitLockstep()
     for (BrainBot& slot : UsedSlots())
     {
         std::lock_guard<std::mutex> lock(slot.mutex);
-        if (slot.State() == BrainSlotState::Attached && slot.outstanding && !slot.applyQueued &&
-            slot.viewTick == tick)
+        if (slot.State() == BrainSlotState::Attached && slot.outstanding && !slot.applyQueued && slot.viewTick == tick)
             _lockstepWait.emplace_back(slot.Guid(), slot.outstandingSeq);
     }
 
@@ -822,8 +840,9 @@ void BrainMgr::ApplyOne(BrainWire::Apply const& apply)
         {
             case BrainWire::EntryType::Mark:
                 // Echoed after every packet the earlier entries' handlers sent: their taps ran on this thread
-                append([&](std::vector<uint8>& out, uint32 atMs)
-                       { BrainWire::AppendMarkApplied(out, apply.bot, apply.seq, entry.markerKind, entry.label, atMs); });
+                append(
+                    [&](std::vector<uint8>& out, uint32 atMs)
+                    { BrainWire::AppendMarkApplied(out, apply.bot, apply.seq, entry.markerKind, entry.label, atMs); });
                 break;
             case BrainWire::EntryType::Logout:
                 if (!bot)

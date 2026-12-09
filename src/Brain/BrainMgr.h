@@ -7,10 +7,6 @@
 #ifndef PLAYERBOTS_BRAINMGR_H
 #define PLAYERBOTS_BRAINMGR_H
 
-#include "BrainBot.h"
-#include "BrainLink.h"
-#include "BrainWire.h"
-#include "ObjectGuid.h"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -19,6 +15,11 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "BrainBot.h"
+#include "BrainLink.h"
+#include "BrainWire.h"
+#include "ObjectGuid.h"
 
 class Player;
 class PlayerbotAI;

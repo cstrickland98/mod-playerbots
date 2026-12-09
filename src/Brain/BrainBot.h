@@ -7,14 +7,15 @@
 #ifndef PLAYERBOTS_BRAINBOT_H
 #define PLAYERBOTS_BRAINBOT_H
 
-#include "BrainWire.h"
-#include "Define.h"
-#include "ProtectionTags.h"
 #include <atomic>
 #include <bitset>
 #include <mutex>
 #include <string>
 #include <vector>
+
+#include "BrainWire.h"
+#include "Define.h"
+#include "ProtectionTags.h"
 
 class PlayerbotAI;
 class WorldSession;
@@ -37,19 +38,19 @@ using BrainOpcodeSet = std::bitset<BrainWire::OPCODE_COUNT>;
 
 namespace BrainSlots
 {
-    constexpr size_t BACKLOG_LIMIT = 64u << 20;  // unsent bytes of one bot (rewrite.P5-MODULE.md 5.1)
+constexpr size_t BACKLOG_LIMIT = 64u << 20;  // unsent bytes of one bot (rewrite.P5-MODULE.md 5.1)
 
-    // Slots not Free; changed only with the slot's mutex held. BrainMgr::AnySlots() reads it.
-    inline std::atomic<uint32> InUse{0};
-}
+// Slots not Free; changed only with the slot's mutex held. BrainMgr::AnySlots() reads it.
+inline std::atomic<uint32> InUse{0};
+}  // namespace BrainSlots
 
 // The answer of the link thread's Apply check (rewrite.P5-MODULE.md 6.4)
 enum class BrainApplyCheck : uint8
 {
     Accept,
-    Stale,      // no slot, not attached, no outstanding view, an older Seq: dropped and counted
-    Ahead,      // Seq beyond the last view: a protocol error
-    Duplicate   // a second Apply for the outstanding view: a protocol error
+    Stale,     // no slot, not attached, no outstanding view, an older Seq: dropped and counted
+    Ahead,     // Seq beyond the last view: a protocol error
+    Duplicate  // a second Apply for the outstanding view: a protocol error
 };
 
 // One brain bot: a slot of BrainMgr's fixed table, never freed, so a pointer to it never dangles. Lock rule
@@ -67,8 +68,8 @@ struct BrainBot
     // Under mutex
     std::string name;
     bool record = false;
-    uint32 attachMs = 0;    // getMSTime() at registration; NowMs counts from it
-    uint32 releasedMs = 0;  // getMSTime() at release, for the re-add delay
+    uint32 attachMs = 0;       // getMSTime() at registration; NowMs counts from it
+    uint32 releasedMs = 0;     // getMSTime() at release, for the re-add delay
     std::vector<uint8> front;  // frames not yet taken by the link thread
     bool outstanding = false;  // a View is waiting for its Apply to be drained
     bool applyQueued = false;  // that Apply is on the apply queue

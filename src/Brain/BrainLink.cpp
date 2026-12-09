@@ -5,20 +5,22 @@
  */
 
 #include "BrainLink.h"
-#include "Log.h"
+
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <boost/asio/read.hpp>
 #include <boost/asio/write.hpp>
-#include <algorithm>
+
+#include "Log.h"
 
 namespace
 {
-    constexpr std::chrono::milliseconds PUMP_INTERVAL{1};
-    constexpr std::chrono::milliseconds INITIAL_BACKOFF{250};
-    constexpr std::chrono::milliseconds MAX_BACKOFF{5000};
-    constexpr std::chrono::seconds HELLO_TIMEOUT{5};
-    constexpr std::chrono::seconds WRITE_STALL_LIMIT{10};
-}
+constexpr std::chrono::milliseconds PUMP_INTERVAL{1};
+constexpr std::chrono::milliseconds INITIAL_BACKOFF{250};
+constexpr std::chrono::milliseconds MAX_BACKOFF{5000};
+constexpr std::chrono::seconds HELLO_TIMEOUT{5};
+constexpr std::chrono::seconds WRITE_STALL_LIMIT{10};
+}  // namespace
 
 char const* BrainLinkStateName(BrainLinkState state)
 {
@@ -176,8 +178,7 @@ void BrainLink::LogFailure(std::string const& reason)
     if (!_failedSinceReady)
     {
         _failedSinceReady = true;
-        LOG_INFO("playerbots", "Brain link to {}: {}; retrying with backoff", _endpoint.address().to_string(),
-                 reason);
+        LOG_INFO("playerbots", "Brain link to {}: {}; retrying with backoff", _endpoint.address().to_string(), reason);
     }
     else
         LOG_DEBUG("playerbots", "Brain link: {}; retrying in {} ms", reason, _backoff.count());
@@ -185,31 +186,30 @@ void BrainLink::LogFailure(std::string const& reason)
 
 void BrainLink::ReadHeader()
 {
-    boost::asio::async_read(_socket, boost::asio::buffer(_header),
-                            [this, connection = _connection](boost::system::error_code const& error, size_t /*size*/)
-                            {
-                                if (connection != _connection || !_connected)
-                                    return;
+    boost::asio::async_read(
+        _socket, boost::asio::buffer(_header),
+        [this, connection = _connection](boost::system::error_code const& error, size_t /*size*/)
+        {
+            if (connection != _connection || !_connected)
+                return;
 
-                                if (error)
-                                {
-                                    Lose(error == boost::asio::error::eof ? "the brain closed the link"
-                                                                          : "read: " + error.message());
-                                    return;
-                                }
+            if (error)
+            {
+                Lose(error == boost::asio::error::eof ? "the brain closed the link" : "read: " + error.message());
+                return;
+            }
 
-                                _frame = BrainWire::ParseFrameHeader(_header.data());
-                                if (!BrainWire::IsGoFrameLengthValid(_frame.length))
-                                {
-                                    ProtocolError(BrainWire::ErrorCode::Protocol,
-                                                  "frame body of " + std::to_string(_frame.length) +
-                                                      " bytes over 1 MiB");
-                                    return;
-                                }
+            _frame = BrainWire::ParseFrameHeader(_header.data());
+            if (!BrainWire::IsGoFrameLengthValid(_frame.length))
+            {
+                ProtocolError(BrainWire::ErrorCode::Protocol,
+                              "frame body of " + std::to_string(_frame.length) + " bytes over 1 MiB");
+                return;
+            }
 
-                                _body.resize(_frame.length);
-                                ReadBody();
-                            });
+            _body.resize(_frame.length);
+            ReadBody();
+        });
 }
 
 void BrainLink::ReadBody()

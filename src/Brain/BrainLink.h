@@ -7,19 +7,20 @@
 #ifndef PLAYERBOTS_BRAINLINK_H
 #define PLAYERBOTS_BRAINLINK_H
 
-#include "BrainBot.h"
-#include "BrainWire.h"
+#include <array>
+#include <atomic>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/steady_timer.hpp>
-#include <array>
-#include <atomic>
 #include <chrono>
 #include <future>
 #include <span>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "BrainBot.h"
+#include "BrainWire.h"
 
 // What the link thread needs from the brain manager. Each call is made with no brain lock held.
 class BrainLinkHost
@@ -110,7 +111,7 @@ private:
     boost::asio::ip::tcp::endpoint _endpoint;
     std::string _peer;
     std::chrono::milliseconds _backoff;
-    uint32 _connection = 0;  // bumped per connect; handlers of an older socket do nothing
+    uint32 _connection = 0;          // bumped per connect; handlers of an older socket do nothing
     bool _failedSinceReady = false;  // the first failure of a series logs at INFO, the rest at DEBUG
     bool _connected = false;         // the socket is open (Connecting after connect, Ready)
     bool _helloReceived = false;
