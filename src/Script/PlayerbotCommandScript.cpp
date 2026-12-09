@@ -4,12 +4,18 @@
  * or (at your option) any later version.
  */
 
+#include "AccountMgr.h"
 #include "BattleGroundTactics.h"
+#include "BrainBot.h"
+#include "BrainMgr.h"
 #include "Chat.h"
 #include "ChatCommandTags.h"
+#include "CharacterCache.h"
 #include "GuildTaskMgr.h"
+#include "ObjectAccessor.h"
 #include "PerfMonitor.h"
 #include "PlayerbotAI.h"
+#include "PlayerbotAIConfig.h"
 #include "PlayerbotMgr.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
@@ -34,6 +40,12 @@ public:
             {"unlink", HandleUnlinkAccountCommand, SEC_PLAYER, Console::No},
         };
 
+        static ChatCommandTable playerbotsBrainCommandTable = {
+            {"add", HandleBrainAddCommand, SEC_GAMEMASTER, Console::Yes},
+            {"remove", HandleBrainRemoveCommand, SEC_GAMEMASTER, Console::Yes},
+            {"status", HandleBrainStatusCommand, SEC_GAMEMASTER, Console::Yes},
+        };
+
         static ChatCommandTable playerbotsCommandTable = {
             {"bot", HandlePlayerbotCommand, SEC_PLAYER, Console::No},
             {"exec", HandleExecCommand, SEC_GAMEMASTER, Console::Yes},
@@ -41,6 +53,7 @@ public:
             {"gtask", HandleGuildTaskCommand, SEC_GAMEMASTER, Console::Yes},
             {"pmon", HandlePerfMonCommand, SEC_GAMEMASTER, Console::Yes},
             {"rndbot", HandleRandomPlayerbotCommand, SEC_GAMEMASTER, Console::Yes},
+            {"brain", playerbotsBrainCommandTable},
             {"debug", playerbotsDebugCommandTable},
             {"account", playerbotsAccountCommandTable},
         };
@@ -103,6 +116,110 @@ public:
 
         std::string const result = botAI->HandleRemoteCommand(std::string(command));
         handler->PSendSysMessage("{}: {}", target.GetName(), result.empty() ? "<empty>" : result);
+        return true;
+    }
+
+    // .playerbots brain add <character> <role> [record]: logs the character in as a brain bot (rewrite.P5-MODULE.md 9.2)
+    static bool HandleBrainAddCommand(ChatHandler* handler, PlayerIdentifier target, std::string role,
+                                      Optional<std::string> recordArg)
+    {
+        if (!sPlayerbotAIConfig.Enabled)
+        {
+            handler->SendErrorMessage("Playerbots are disabled (Playerbots.Enabled)");
+            return false;
+        }
+
+        if (sPlayerbotAIConfig.BrainEndpoint.empty())
+        {
+            handler->SendErrorMessage("The brain adapter is off (Playerbots.Brain.Endpoint is empty)");
+            return false;
+        }
+
+        bool const record = recordArg && StringEqualI(*recordArg, "record");
+        if (recordArg && !record)
+        {
+            handler->SendErrorMessage("Usage: .playerbots brain add <character> <role> [record]");
+            return false;
+        }
+
+        constexpr size_t maxRoleLength = 32;
+        bool roleValid = !role.empty() && role.size() <= maxRoleLength;
+        for (char const c : role)
+            roleValid = roleValid && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_');
+
+        if (!roleValid)
+        {
+            handler->SendErrorMessage("The role is 1 to {} characters of a-z, 0-9 and _", maxRoleLength);
+            return false;
+        }
+
+        ObjectGuid const guid = target.GetGUID();
+        uint32 const accountId = sCharacterCache->GetCharacterAccountIdByGuid(guid);
+        std::string accountName;
+        if (!accountId || !AccountMgr::GetName(accountId, accountName))
+        {
+            handler->SendErrorMessage("{} has no account", target.GetName());
+            return false;
+        }
+
+        if (ObjectAccessor::FindConnectedPlayer(guid) || PlayerbotHolder::IsLoginPending(guid))
+        {
+            handler->SendErrorMessage("{} is online or logging in", target.GetName());
+            return false;
+        }
+
+        // A random account would hand the bot to the random scheduler (IsRandomBot)
+        if (sPlayerbotAIConfig.IsInRandomAccountList(accountId))
+        {
+            handler->SendErrorMessage("{} is on a random bot account", target.GetName());
+            return false;
+        }
+
+        BrainMgr& brain = BrainMgr::Instance();
+        if (char const* refusal = brain.CanRegister(guid))
+        {
+            handler->SendErrorMessage("{}: {}", target.GetName(), refusal);
+            return false;
+        }
+
+        BrainBot* slot = brain.Register(guid, accountName, target.GetName(), role, record);
+        if (!slot)
+        {
+            handler->SendErrorMessage("{} cannot be added now", target.GetName());
+            return false;
+        }
+
+        sRandomPlayerbotMgr.AddPlayerBot(guid, 0, slot);
+        if (!slot->session.load(std::memory_order_acquire))  // AddPlayerBot returned before it created the session
+        {
+            brain.Release(*slot, "login refused");
+            handler->SendErrorMessage("{} could not be logged in", target.GetName());
+            return false;
+        }
+
+        handler->PSendSysMessage("brain bot {} logging in", target.GetName());
+        return true;
+    }
+
+    static bool HandleBrainRemoveCommand(ChatHandler* handler, PlayerIdentifier target)
+    {
+        if (!BrainMgr::Instance().Doom(target.GetGUID()))
+        {
+            handler->SendErrorMessage("{} is not a brain bot", target.GetName());
+            return false;
+        }
+
+        handler->PSendSysMessage("brain bot {} logging out", target.GetName());
+        return true;
+    }
+
+    static bool HandleBrainStatusCommand(ChatHandler* handler)
+    {
+        std::vector<std::string> lines;
+        BrainMgr::Instance().StatusLines(lines);
+        for (std::string const& line : lines)
+            handler->SendSysMessage(line);
+
         return true;
     }
 

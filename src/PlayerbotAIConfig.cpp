@@ -701,6 +701,13 @@ bool PlayerbotAIConfig::Initialize()
     AutoGearScoreLimit = sConfigMgr->GetOption<int32>("Playerbots.AutoGearScoreLimit", 0);
 
     RandomBotXPRate = sConfigMgr->GetOption<float>("Playerbots.RandomBotXPRate", 1.0);
+
+    BrainEndpoint = sConfigMgr->GetOption<std::string>("Playerbots.Brain.Endpoint", "");
+    BrainMinIntervalMs = std::clamp(sConfigMgr->GetOption<uint32>("Playerbots.Brain.MinIntervalMs", 200), 50u, 60000u);
+    BrainMaxUnits = std::clamp(sConfigMgr->GetOption<uint32>("Playerbots.Brain.MaxUnits", 64), 1u, 256u);
+    BrainLockstep = sConfigMgr->GetOption<bool>("Playerbots.Brain.Lockstep", false);
+    BrainLockstepTimeoutMs =
+        std::clamp(sConfigMgr->GetOption<uint32>("Playerbots.Brain.LockstepTimeoutMs", 100), 1u, 5000u);
     RandomBotAllianceRatio = sConfigMgr->GetOption<int32>("Playerbots.RandomBotAllianceRatio", 50);
     RandomBotHordeRatio = sConfigMgr->GetOption<int32>("Playerbots.RandomBotHordeRatio", 50);
     if (!RandomBotAllianceRatio && !RandomBotHordeRatio)    // AddRandomBots() divides by 0 if both ratio = 0

@@ -26,6 +26,7 @@
 #        SPELLS
 #        FLIGHTPATH
 #        PROFESSIONS
+#        BRAIN (IN-PROCESS BRAIN ADAPTER)
 #    RANDOMBOT-SPECIFIC SETTINGS
 #        GENERAL
 #        LEVELS
@@ -730,6 +731,45 @@ Playerbots.FishingDistance = 40.0
 
 # Distance from water (in yards) beyond which a bot will remove the 'master fishing' strategy
 Playerbots.EndFishingWithMaster = 30.0
+
+#
+#
+####################################################################################################
+
+####################################################################################################
+# BRAIN (IN-PROCESS BRAIN ADAPTER)
+#
+# Lets an external brain process drive chosen characters instead of the bot engine. Everything here is
+# off by default and read once at startup (a reload does not change it). Brain bots are added with
+#   .playerbots brain add <character> <role> [record]
+#   .playerbots brain remove <character>
+#   .playerbots brain status
+# and need Playerbots.Enabled = 1.
+
+# Address of the brain process, "<ip>:<port>". Only a loopback address is accepted (127.0.0.0/8 or ::1).
+# The module connects at startup and reconnects with backoff. Empty turns the feature off: no thread, no brain bots.
+# Default: "" (off)
+Playerbots.Brain.Endpoint = ""
+
+# Minimum time between two views sent to the brain for one bot, in milliseconds (50 to 60000).
+# In a comparison run it must equal the value of the other adapter.
+# Default: 200
+Playerbots.Brain.MinIntervalMs = 200
+
+# Most units, and most game objects, in one view (1 to 256). The nearest ones are kept.
+# In a comparison run it must equal the value of the other adapter.
+# Default: 64
+Playerbots.Brain.MaxUnits = 64
+
+# Test runs only: 1 makes the server wait, once per tick, for the brain's answer to the views of that tick,
+# so timing repeats from run to run. This lengthens every tick of the whole server.
+# Default: 0 (disabled)
+Playerbots.Brain.Lockstep = 0
+
+# With Lockstep = 1: the longest the server waits for one tick's answers, in milliseconds (1 to 5000).
+# A later answer is applied in a later tick.
+# Default: 100
+Playerbots.Brain.LockstepTimeoutMs = 100
 
 #
 #
