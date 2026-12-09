@@ -67,7 +67,8 @@ public:
     void StopLink(std::chrono::milliseconds timeout);
 
     BrainSettings const& Settings() const { return _settings; }
-    bool IsStarted() const { return _started; }
+    // True once Start has started the link thread; never constructs the singleton
+    static bool IsStarted() { return _started.load(std::memory_order_acquire); }
     bool IsShuttingDown() const { return _shuttingDown.load(std::memory_order_acquire); }
     bool IsLinkReady() const { return _link.IsReady(); }
     BrainLinkState LinkState() const { return _link.State(); }
@@ -132,7 +133,7 @@ private:
     void LogCounters(BrainBot const& slot, char const* reason) const;
 
     BrainSettings _settings;
-    bool _started = false;
+    static inline std::atomic<bool> _started{false};
     std::atomic<bool> _shuttingDown{false};
     std::atomic<uint32> _tick{0};  // advanced only by the drain
     std::atomic<uint32> _highWater{0};

@@ -140,6 +140,9 @@ namespace BrainWire
 
     FrameHeader ParseFrameHeader(uint8 const* data);  // FRAME_HEADER_SIZE bytes
 
+    // A Go frame body over 1 MiB is a protocol error (an Apply needs far less)
+    inline bool IsGoFrameLengthValid(uint32 length) { return length <= MAX_GO_FRAME_BODY; }
+
     // Module-to-Go frames, each appended whole (header and body) to out.
     void AppendHello(std::vector<uint8>& out, std::string_view peer);
     void AppendAttached(std::vector<uint8>& out, uint64 bot, std::string_view account, std::string_view character,

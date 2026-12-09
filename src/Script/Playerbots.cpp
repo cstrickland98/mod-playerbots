@@ -7,6 +7,7 @@
 #include "Playerbots.h"
 #include "BattleGroundTactics.h"
 #include "BattlefieldScript.h"
+#include "BrainMgr.h"
 #include "Channel.h"
 #include "CheckMountStateAction.h"
 #include "Config.h"
@@ -30,6 +31,7 @@
 #include "ScriptMgr.h"
 #include "ServerScript.h"
 #include "SessionScript.h"
+#include "World.h"
 #include "WorldScript.h"
 #include "cmath"
 
@@ -512,6 +514,7 @@ public:
     PlayerbotsWorldScript() : WorldScript("PlayerbotsWorldScript", {
         WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED,
         WORLDHOOK_ON_UPDATE,
+        WORLDHOOK_ON_STARTUP,
         WORLDHOOK_ON_SHUTDOWN
     }) {}
 
@@ -554,10 +557,29 @@ public:
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
 
+    // The brain link connects at startup when Playerbots.Brain.Endpoint is set; nothing is built otherwise
+    void OnStartup() override
+    {
+        if (sPlayerbotAIConfig.BrainEndpoint.empty())
+            return;
+
+        BrainSettings settings;
+        settings.endpoint = sPlayerbotAIConfig.BrainEndpoint;
+        settings.minIntervalMs = sPlayerbotAIConfig.BrainMinIntervalMs;
+        settings.maxUnits = sPlayerbotAIConfig.BrainMaxUnits;
+        settings.lockstep = sPlayerbotAIConfig.BrainLockstep;
+        settings.lockstepTimeoutMs = sPlayerbotAIConfig.BrainLockstepTimeoutMs;
+        settings.allowTwoSideInteractionGroup = sWorld->getBoolConfig(CONFIG_ALLOW_TWO_SIDE_INTERACTION_GROUP);
+        settings.instantTaxi = sWorld->getIntConfig(CONFIG_INSTANT_TAXI);
+        BrainMgr::Instance().Start(settings);
+    }
+
     void OnUpdate(uint32 diff) override
     {
         PlayerbotHolder::UpdatePendingLogins();  // Headless sessions whose login holder is in flight
         sRandomPlayerbotMgr.UpdateSessions();  // Per-bot packet queues, world thread only
+        if (BrainMgr::AnySlots())
+            BrainMgr::Instance().Drain();  // Before the processor, so the logouts it queues run this tick
         PlayerbotWorldThreadProcessor::instance().Update(diff);
         sRandomPlayerbotMgr.UpdateAI(diff);  // World thread only
     }
@@ -565,9 +587,16 @@ public:
     // Runs before the sessions are kicked on server shutdown
     void OnShutdown() override
     {
+        if (BrainMgr::IsStarted())
+            BrainMgr::Instance().BeginShutdown();
+
         LOG_INFO("playerbots", "Logging out all bots...");
         sRandomPlayerbotMgr.LogoutAllBots();
         PlayerbotHolder::ClearPendingLogins();
+
+        // After the logouts, so their Detached frames are written before the link closes
+        if (BrainMgr::IsStarted())
+            BrainMgr::Instance().StopLink(std::chrono::milliseconds(1000));
     }
 };
 

@@ -199,7 +199,7 @@ void BrainLink::ReadHeader()
                                 }
 
                                 _frame = BrainWire::ParseFrameHeader(_header.data());
-                                if (_frame.length > BrainWire::MAX_GO_FRAME_BODY)
+                                if (!BrainWire::IsGoFrameLengthValid(_frame.length))
                                 {
                                     ProtocolError(BrainWire::ErrorCode::Protocol,
                                                   "frame body of " + std::to_string(_frame.length) +

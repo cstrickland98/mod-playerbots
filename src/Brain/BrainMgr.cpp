@@ -242,7 +242,7 @@ void BrainMgr::Start(BrainSettings const& settings)
     ASSERT_PLAYERBOTS_WORLD_THREAD();
 
     _settings = settings;
-    if (_started || settings.endpoint.empty())
+    if (IsStarted() || settings.endpoint.empty())
         return;
 
     boost::asio::ip::tcp::endpoint endpoint;
@@ -261,7 +261,7 @@ void BrainMgr::Start(BrainSettings const& settings)
                             settings.lockstep ? 1 : 0, settings.lockstepTimeoutMs);
     LOG_INFO("playerbots", "Brain link: connecting to {} as \"{}\"", settings.endpoint, peer);
     _link.Start(endpoint, std::move(peer));
-    _started = true;
+    _started.store(true, std::memory_order_release);
 }
 
 void BrainMgr::BeginShutdown() { _shuttingDown.store(true, std::memory_order_release); }
@@ -270,7 +270,7 @@ void BrainMgr::StopLink(std::chrono::milliseconds timeout)
 {
     ASSERT_PLAYERBOTS_WORLD_THREAD();
 
-    if (_started)
+    if (IsStarted())
         _link.Stop(timeout);
 }
 
@@ -281,7 +281,7 @@ char const* BrainMgr::CanRegister(ObjectGuid guid)
     if (IsShuttingDown())
         return "the server is shutting down";
 
-    if (!_started)
+    if (!IsStarted())
         return "the brain link is off (Playerbots.Brain.Endpoint)";
 
     if (!_link.IsReady())
