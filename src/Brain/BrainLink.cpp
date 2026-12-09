@@ -458,9 +458,10 @@ void BrainLink::OnWritten(boost::system::error_code const& error, uint32 connect
 
     _taken.clear();
 
+    // An Error queued while this write was in flight goes out first; StartWrite closes once nothing is left
     if (_closeAfterWrite)
     {
-        Lose(_closeReason);
+        StartWrite();
         return;
     }
 
