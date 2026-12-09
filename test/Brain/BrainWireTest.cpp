@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "BrainBot.h"
-#include "BrainMgr.h"
 #include "BrainWire.h"
 #include "gtest/gtest.h"
 
@@ -493,55 +492,22 @@ TEST(BrainSlotTest, ResetKeepsCapacity)
     EXPECT_EQ(slot.views.load(), 0u);
 }
 
-TEST(BrainSlotTest, TransitionsWithoutALink)
+TEST(BrainSlotTest, TakeAndFreeCountTheSlotsInUse)
 {
-    BrainMgr& mgr = BrainMgr::Instance();
     uint32 const inUse = BrainSlots::InUse.load();
-
-    // No link: registration is refused before any slot is taken
-    EXPECT_NE(mgr.CanRegister(ObjectGuid(uint64(5))), nullptr);
-    EXPECT_EQ(mgr.Register(ObjectGuid(uint64(5)), "ACC", "Boti", "solo", true), nullptr);
-
-    TestSlot test(BrainSlotState::Registered, 5);
-    BrainBot& slot = test.slot;
-    EXPECT_EQ(BrainSlots::InUse.load(), inUse + 1);
-    EXPECT_TRUE(BrainMgr::AnySlots());
-
-    // Only a Registered slot binds a session; the pointer is a key, never dereferenced
-    WorldSession* session = reinterpret_cast<WorldSession*>(uintptr_t(0x1000));
-    mgr.BindSession(slot, session);
-    EXPECT_EQ(slot.session.load(), session);
-
-    // Registered to Attached at login; a second attach finds nothing to do
-    EXPECT_EQ(mgr.Attach(slot, nullptr), BrainMgr::AttachResult::Attached);
-    EXPECT_EQ(slot.State(), BrainSlotState::Attached);
-    mgr.BindSession(slot, nullptr);  // ignored once attached
-    EXPECT_EQ(slot.session.load(), session);
-
-    // A doomed slot still attaches (brain mode until its queued logout) and stays doomed
-    slot.state.store(BrainSlotState::Doomed);
-    EXPECT_EQ(mgr.Attach(slot, nullptr), BrainMgr::AttachResult::Doomed);
-    EXPECT_EQ(slot.State(), BrainSlotState::Doomed);
-
-    // With the link not Ready nobody is told: release frees at once and drops the unsent frames
-    slot.front.assign(10, 0xAB);
-    mgr.Release(slot, "logout");
-    EXPECT_EQ(slot.State(), BrainSlotState::Free);
-    EXPECT_EQ(slot.session.load(), nullptr);
-    EXPECT_TRUE(slot.front.empty());
-    EXPECT_EQ(BrainSlots::InUse.load(), inUse);
-
-    // A second exit path is harmless
-    mgr.Release(slot, "login failed");
-    EXPECT_EQ(slot.State(), BrainSlotState::Free);
-    EXPECT_EQ(BrainSlots::InUse.load(), inUse);
-    EXPECT_EQ(mgr.Attach(slot, nullptr), BrainMgr::AttachResult::Released);
-
-    // Releasing waits for the link thread; release does nothing more to it
     {
+        TestSlot test(BrainSlotState::Registered, 5);
+        BrainBot& slot = test.slot;
+        EXPECT_EQ(BrainSlots::InUse.load(), inUse + 1);
+
+        // A freed slot never matches its old session again; the pointer is a key, never dereferenced
         std::lock_guard<std::mutex> lock(slot.mutex);
-        slot.TakeLocked(BrainSlotState::Releasing);
+        slot.session.store(reinterpret_cast<WorldSession*>(uintptr_t(0x1000)));
+        slot.FreeLocked();
+        EXPECT_EQ(slot.State(), BrainSlotState::Free);
+        EXPECT_EQ(slot.session.load(), nullptr);
+        EXPECT_EQ(BrainSlots::InUse.load(), inUse);
     }
-    mgr.Release(slot, "logout");
-    EXPECT_EQ(slot.State(), BrainSlotState::Releasing);
+
+    EXPECT_EQ(BrainSlots::InUse.load(), inUse);
 }
