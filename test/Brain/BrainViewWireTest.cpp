@@ -9,15 +9,15 @@
 // from the bytes. The fixture bytes are embedded (the hex of 9.1 plus its zero runs) and checked against the SHA-256
 // of 9.1 first, so this copy cannot drift from the files.
 
-#include "BrainViewData.h"
-#include "BrainViewWire.h"
-#include "CryptoHash.h"
-#include "gtest/gtest.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <string>
 #include <vector>
+
+#include "BrainViewData.h"
+#include "BrainViewWire.h"
+#include "CryptoHash.h"
+#include "gtest/gtest.h"
 
 namespace
 {

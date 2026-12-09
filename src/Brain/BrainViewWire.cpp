@@ -11,8 +11,7 @@
 
 namespace
 {
-constexpr std::size_t SECTION_HEAD_SIZE = 5;   // tag u8, body length u32
-constexpr std::size_t HEADER_BODY_SIZE = 14;   // Seq, NowMs, UnitsCut, ObjectsCut, Unreadable
+constexpr std::size_t HEADER_BODY_SIZE = 14;  // Seq, NowMs, UnitsCut, ObjectsCut, Unreadable
 constexpr uint16 HIGH_GUID_PET = 0xF140;
 constexpr uint32 PLAYER_FLAG_GHOST = 0x10;
 constexpr uint8 AURA_FLAG_POSITIVE = 0x10;

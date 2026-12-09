@@ -7,9 +7,10 @@
 #ifndef PLAYERBOTS_BRAINVIEWDATA_H
 #define PLAYERBOTS_BRAINVIEWDATA_H
 
-#include "Define.h"
 #include <array>
 #include <vector>
+
+#include "Define.h"
 
 // The A and S sections of a brain view (wow-next docs/BRAIN-WIRE.md 3.1, tags 0x01 to 0x08), field for field.
 // GUIDs are raw 64-bit values. Lists are kept in the wire's order by whoever fills them.

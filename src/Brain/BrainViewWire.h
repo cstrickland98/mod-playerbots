@@ -7,10 +7,11 @@
 #ifndef PLAYERBOTS_BRAINVIEWWIRE_H
 #define PLAYERBOTS_BRAINVIEWWIRE_H
 
-#include "BrainViewData.h"
-#include "Define.h"
 #include <algorithm>
 #include <vector>
+
+#include "BrainViewData.h"
+#include "Define.h"
 
 // Pure encoder of the A and S view sections (wow-next docs/BRAIN-WIRE.md 2, 3), and the pure rules of the view
 // builder, so both are tested without a server. Includes no game header.
