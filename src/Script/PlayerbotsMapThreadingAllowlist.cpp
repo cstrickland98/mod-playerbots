@@ -29,8 +29,9 @@ namespace
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_AFTER_UPDATE, AllowScope::AnyDistance,
             "runs the bot's AI and its master's bot manager in the player's grid task; other bots are changed through "
                 "PostToBot or their deferred input, world state through the world-thread processor",
-            "review:PlayerbotAI::UpdateAI (a brain bot's update only runs BrainMgr::OnBotUpdate: published fields, its "
-                "own slot under the slot mutex) and PlayerbotMgr::UpdateAI; mt-check MT070 guards other bots' AI use",
+            "review:PlayerbotAI::UpdateAI (a brain bot's update only reads its own slot under the slot mutex and runs "
+                "BrainMgr::OnBotUpdate in its serial lane) and PlayerbotMgr::UpdateAI; mt-check MT070 guards other "
+                "bots' AI use",
             "b0bbf53d" },
         { "PlayerbotsPlayerScript", ScriptHookKind::Player, PLAYERHOOK_ON_CREATURE_KILL_CREDIT, AllowScope::Self,
             "copies the group's member GUIDs under the group lock and queues the guild kill-task check for the world "
