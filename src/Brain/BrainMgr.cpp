@@ -782,10 +782,14 @@ void BrainMgr::ApplyOne(BrainWire::Apply const& apply)
                 {
                     case BrainWire::EntryType::Packet:
                     {
+                        // Every allowlisted handler is STATUS_LOGGEDIN, whose check in WorldSession::Update is the
+                        // player in world; CanAct covers it. The status test keeps a later allowlist addition with
+                        // another status from being called here. Skipped by design, as for every bot packet:
+                        // CanPacketReceive hooks and the AntiDOS limits.
                         ClientOpcodeHandler const* handler = IsBrainCommandOpcode(entry.opcode)
                                                                  ? opcodeTable[static_cast<OpcodeClient>(entry.opcode)]
                                                                  : nullptr;
-                        if (!handler)
+                        if (!handler || handler->Status != STATUS_LOGGEDIN)
                         {
                             refusal = BrainWire::Refusal::OpcodeNotAllowed;
                             break;
